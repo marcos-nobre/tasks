@@ -24,11 +24,10 @@
 import { Calendar } from './calendars.js'
 import { findVTODObyUid } from './cdav-requests.js'
 import { isParentInList, momentToICALTime, parseString } from './storeHelper.js'
-import { getDefaultRecurrenceRuleObject } from '../models/recurrenceRule.js'
+import { applyRecurrenceRuleToTask, getDefaultRecurrenceRuleObject } from '../models/recurrenceRule.js'
 import SyncStatus from '../models/syncStatus.js'
 import Task from '../models/task.js'
 
-import { DateTimeValue, RecurValue } from '@nextcloud/calendar-js'
 import { showError } from '@nextcloud/dialogs'
 import { emit } from '@nextcloud/event-bus'
 import { translate as t } from '@nextcloud/l10n'
@@ -1673,61 +1672,7 @@ const actions = {
 	 * @param {object} data.recurrenceRule The recurrence rule data
 	 */
 	async setRecurrenceRule(context, { task, recurrenceRule }) {
-		// Create base RecurValue with frequency and interval
-		const recurrenceValue = RecurValue.fromData({
-			freq: recurrenceRule.frequency,
-			interval: recurrenceRule.interval || 1,
-		})
-
-		// Use setComponent() for by-parts (following Calendar app pattern)
-		// Add BYDAY if provided (for weekly, monthly, yearly)
-		if (recurrenceRule.byDay && recurrenceRule.byDay.length > 0) {
-			recurrenceValue.setComponent('BYDAY', recurrenceRule.byDay)
-		}
-
-		// Add BYMONTH if provided (for yearly)
-		if (recurrenceRule.byMonth && recurrenceRule.byMonth.length > 0) {
-			recurrenceValue.setComponent('BYMONTH', recurrenceRule.byMonth)
-		}
-
-		// Add BYMONTHDAY if provided (for monthly, yearly)
-		if (recurrenceRule.byMonthDay && recurrenceRule.byMonthDay.length > 0) {
-			recurrenceValue.setComponent('BYMONTHDAY', recurrenceRule.byMonthDay)
-		}
-
-		// Add BYSETPOS if provided (for "on the first/last" options)
-		if (recurrenceRule.bySetPosition !== null && recurrenceRule.bySetPosition !== undefined) {
-			recurrenceValue.setComponent('BYSETPOS', [recurrenceRule.bySetPosition])
-		}
-
-		// Set end condition
-		if (recurrenceRule.until) {
-			recurrenceValue.until = DateTimeValue.fromJSDate(new Date(recurrenceRule.until), { zone: 'utc' })
-		} else if (recurrenceRule.count) {
-			recurrenceValue.count = recurrenceRule.count
-		}
-
-		// Convert RecurValue to ICAL.Recur
-		const icalRecur = recurrenceValue.toICALJs()
-
-		// Add or update the RRULE property on the vtodo
-		task.vtodo.removeAllProperties('rrule')
-		task.vtodo.updatePropertyWithValue('rrule', icalRecur)
-
-		// Update the task model
-		task._recurrenceRule = {
-			recurrenceRuleValue: recurrenceValue,
-			frequency: recurrenceRule.frequency,
-			interval: recurrenceRule.interval || 1,
-			count: recurrenceRule.count || null,
-			until: recurrenceRule.until || null,
-			byDay: recurrenceRule.byDay || [],
-			byMonth: recurrenceRule.byMonth || [],
-			byMonthDay: recurrenceRule.byMonthDay || [],
-			bySetPosition: recurrenceRule.bySetPosition || null,
-			isUnsupported: false,
-		}
-		task._hasMultipleRRules = false
+		applyRecurrenceRuleToTask(task, recurrenceRule)
 
 		await context.dispatch('updateTask', task)
 	},
