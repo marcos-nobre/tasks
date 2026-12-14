@@ -1,0 +1,268 @@
+/**
+ * @license AGPL-3.0-or-later
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program. If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+import { parseTaskKeywords, resolveLocale } from '../../../../src/utils/taskKeywords.js'
+
+import moment from '@nextcloud/moment'
+import { describe, expect, it } from 'vitest'
+
+// The test setup pins the clock to Tuesday, 2019-01-01T12:34:56
+const noKeyword = (summary) => ({
+	summary,
+	due: null,
+	allDay: null,
+	recurrenceRule: null,
+	hasKeyword: false,
+})
+
+describe('utils/taskKeywords - resolveLocale', () => {
+	it('maps Portuguese variants to pt', () => {
+		expect(resolveLocale('pt_BR')).toBe('pt')
+		expect(resolveLocale('pt-PT')).toBe('pt')
+		expect(resolveLocale('pt')).toBe('pt')
+	})
+
+	it('falls back to en for other languages', () => {
+		expect(resolveLocale('en')).toBe('en')
+		expect(resolveLocale('en_GB')).toBe('en')
+		expect(resolveLocale('de')).toBe('en')
+		expect(resolveLocale(undefined)).toBe('en')
+	})
+})
+
+describe('utils/taskKeywords - Portuguese', () => {
+	const locale = 'pt_BR'
+
+	it('sets the due date to today for @hoje', () => {
+		expect(parseTaskKeywords('Lavar os pratos @hoje', { locale })).toEqual({
+			summary: 'Lavar os pratos',
+			due: '2019-01-01T00:00:00',
+			allDay: true,
+			recurrenceRule: null,
+			hasKeyword: true,
+		})
+	})
+
+	it('sets the due date to tomorrow', () => {
+		expect(parseTaskKeywords('Pagar conta amanhã', { locale })).toEqual({
+			summary: 'Pagar conta',
+			due: '2019-01-02T00:00:00',
+			allDay: true,
+			recurrenceRule: null,
+			hasKeyword: true,
+		})
+	})
+
+	it('parses explicit hours with h suffix and connector', () => {
+		expect(parseTaskKeywords('Reunião @hoje 15h', { locale })).toEqual({
+			summary: 'Reunião',
+			due: '2019-01-01T15:00:00',
+			allDay: false,
+			recurrenceRule: null,
+			hasKeyword: true,
+		})
+		expect(parseTaskKeywords('Reunião hoje as 15h', { locale })).toEqual({
+			summary: 'Reunião',
+			due: '2019-01-01T15:00:00',
+			allDay: false,
+			recurrenceRule: null,
+			hasKeyword: true,
+		})
+		expect(parseTaskKeywords('Reunião hoje 15h30', { locale })).toEqual({
+			summary: 'Reunião',
+			due: '2019-01-01T15:30:00',
+			allDay: false,
+			recurrenceRule: null,
+			hasKeyword: true,
+		})
+		expect(parseTaskKeywords('Reunião hoje 15:30', { locale })).toEqual({
+			summary: 'Reunião',
+			due: '2019-01-01T15:30:00',
+			allDay: false,
+			recurrenceRule: null,
+			hasKeyword: true,
+		})
+	})
+
+	it('parses named times alone as today', () => {
+		expect(parseTaskKeywords('X de manhã', { locale }).due).toBe('2019-01-01T09:00:00')
+		expect(parseTaskKeywords('X à tarde', { locale }).due).toBe('2019-01-01T13:00:00')
+		expect(parseTaskKeywords('X de noite', { locale }).due).toBe('2019-01-01T19:00:00')
+		expect(parseTaskKeywords('X à tarde', { locale }).summary).toBe('X')
+		expect(parseTaskKeywords('X à tarde', { locale }).allDay).toBe(false)
+	})
+
+	it('combines named times with dates', () => {
+		expect(parseTaskKeywords('X amanhã à tarde', { locale })).toEqual({
+			summary: 'X',
+			due: '2019-01-02T13:00:00',
+			allDay: false,
+			recurrenceRule: null,
+			hasKeyword: true,
+		})
+	})
+
+	it('parses weekly recurrence on a single weekday', () => {
+		expect(parseTaskKeywords('Academia toda sex', { locale })).toEqual({
+			summary: 'Academia',
+			due: '2019-01-04T00:00:00',
+			allDay: true,
+			recurrenceRule: {
+				frequency: 'WEEKLY',
+				interval: 1,
+				count: null,
+				until: null,
+				byDay: ['FR'],
+				byMonth: [],
+				byMonthDay: [],
+				bySetPosition: null,
+			},
+			hasKeyword: true,
+		})
+	})
+
+	it('parses weekly recurrence on a day list', () => {
+		const result = parseTaskKeywords('Academia toda sex, sab, dom', { locale })
+		expect(result.summary).toBe('Academia')
+		expect(result.due).toBe('2019-01-04T00:00:00')
+		expect(result.recurrenceRule.byDay).toEqual(['FR', 'SA', 'SU'])
+		expect(parseTaskKeywords('Y toda segunda e quarta', { locale }).recurrenceRule.byDay).toEqual(['MO', 'WE'])
+		expect(parseTaskKeywords('Y toda segunda', { locale }).due).toBe('2019-01-07T00:00:00')
+	})
+
+	it('parses daily, weekly and monthly recurrence', () => {
+		const daily = parseTaskKeywords('X todo dia', { locale })
+		expect(daily.summary).toBe('X')
+		expect(daily.due).toBe('2019-01-01T00:00:00')
+		expect(daily.recurrenceRule.frequency).toBe('DAILY')
+
+		const weekly = parseTaskKeywords('X toda semana', { locale })
+		expect(weekly.recurrenceRule.frequency).toBe('WEEKLY')
+		expect(weekly.recurrenceRule.byDay).toEqual(['TU'])
+
+		const monthly = parseTaskKeywords('X todo mês', { locale })
+		expect(monthly.recurrenceRule.frequency).toBe('MONTHLY')
+		expect(monthly.recurrenceRule.byMonthDay).toEqual([1])
+	})
+
+	it('sets daily recurrence for named times', () => {
+		// 09:00 has already passed at 12:34, so it starts tomorrow
+		const morning = parseTaskKeywords('X toda manhã', { locale })
+		expect(morning.summary).toBe('X')
+		expect(morning.due).toBe('2019-01-02T09:00:00')
+		expect(morning.allDay).toBe(false)
+		expect(morning.recurrenceRule.frequency).toBe('DAILY')
+
+		// 13:00 and 19:00 are still ahead today
+		const afternoon = parseTaskKeywords('X toda tarde', { locale })
+		expect(afternoon.due).toBe('2019-01-01T13:00:00')
+		expect(afternoon.recurrenceRule.frequency).toBe('DAILY')
+
+		const evening = parseTaskKeywords('X toda noite', { locale })
+		expect(evening.due).toBe('2019-01-01T19:00:00')
+		expect(evening.recurrenceRule.frequency).toBe('DAILY')
+	})
+
+	it('combines weekdays with explicit times', () => {
+		const result = parseTaskKeywords('X toda sexta 9h', { locale })
+		expect(result.summary).toBe('X')
+		expect(result.due).toBe('2019-01-04T09:00:00')
+		expect(result.allDay).toBe(false)
+		expect(result.recurrenceRule.byDay).toEqual(['FR'])
+
+		// When today is the matching weekday and the time already passed, move to next week
+		const fridayNoon = moment('2019-01-04T12:34:56')
+		const nextWeek = parseTaskKeywords('X toda sexta 9h', { locale, now: fridayNoon })
+		expect(nextWeek.due).toBe('2019-01-11T09:00:00')
+	})
+
+	it('keeps the original summary when nothing remains', () => {
+		expect(parseTaskKeywords('@hoje', { locale })).toEqual(noKeyword('@hoje'))
+	})
+
+	it('ignores keywords inside words or email addresses', () => {
+		expect(parseTaskKeywords('usuario@hoje.com', { locale })).toEqual(noKeyword('usuario@hoje.com'))
+		expect(parseTaskKeywords('revisar amanhãzinha', { locale })).toEqual(noKeyword('revisar amanhãzinha'))
+	})
+
+	it('does not touch tags', () => {
+		const result = parseTaskKeywords('Lavar #casa @hoje', { locale })
+		expect(result.summary).toBe('Lavar #casa')
+		expect(result.due).toBe('2019-01-01T00:00:00')
+	})
+})
+
+describe('utils/taskKeywords - English', () => {
+	const locale = 'en'
+
+	it('parses today and tomorrow', () => {
+		expect(parseTaskKeywords('Wash dishes @today', { locale })).toEqual({
+			summary: 'Wash dishes',
+			due: '2019-01-01T00:00:00',
+			allDay: true,
+			recurrenceRule: null,
+			hasKeyword: true,
+		})
+		expect(parseTaskKeywords('Pay bill tomorrow', { locale })).toEqual({
+			summary: 'Pay bill',
+			due: '2019-01-02T00:00:00',
+			allDay: true,
+			recurrenceRule: null,
+			hasKeyword: true,
+		})
+	})
+
+	it('parses weekday recurrence', () => {
+		const friday = parseTaskKeywords('Gym every friday', { locale })
+		expect(friday.summary).toBe('Gym')
+		expect(friday.due).toBe('2019-01-04T00:00:00')
+		expect(friday.recurrenceRule.frequency).toBe('WEEKLY')
+		expect(friday.recurrenceRule.byDay).toEqual(['FR'])
+
+		const list = parseTaskKeywords('Gym every mon, fri', { locale })
+		expect(list.due).toBe('2019-01-04T00:00:00')
+		expect(list.recurrenceRule.byDay).toEqual(['MO', 'FR'])
+	})
+
+	it('parses named times and daily recurrence', () => {
+		const morning = parseTaskKeywords('X every morning', { locale })
+		expect(morning.summary).toBe('X')
+		expect(morning.due).toBe('2019-01-02T09:00:00')
+		expect(morning.allDay).toBe(false)
+		expect(morning.recurrenceRule.frequency).toBe('DAILY')
+
+		expect(parseTaskKeywords('X in the afternoon', { locale }).due).toBe('2019-01-01T13:00:00')
+		expect(parseTaskKeywords('X in the evening', { locale }).due).toBe('2019-01-01T19:00:00')
+	})
+
+	it('parses explicit times including am/pm', () => {
+		expect(parseTaskKeywords('X today at 15:30', { locale })).toEqual({
+			summary: 'X',
+			due: '2019-01-01T15:30:00',
+			allDay: false,
+			recurrenceRule: null,
+			hasKeyword: true,
+		})
+		expect(parseTaskKeywords('X today at 3pm', { locale }).due).toBe('2019-01-01T15:00:00')
+		expect(parseTaskKeywords('X today at 9am', { locale }).due).toBe('2019-01-01T09:00:00')
+	})
+
+	it('does not recognise Portuguese keywords', () => {
+		expect(parseTaskKeywords('Lavar os pratos @hoje', { locale })).toEqual(noKeyword('Lavar os pratos @hoje'))
+	})
+})
