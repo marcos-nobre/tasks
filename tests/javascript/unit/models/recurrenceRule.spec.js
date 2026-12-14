@@ -78,4 +78,38 @@ describe('models/recurrenceRule - applyRecurrenceRuleToTask', () => {
 		expect(task.recurrenceRule.frequency).toBe('WEEKLY')
 		expect(task.recurrenceRule.byDay).toEqual(['MO', 'FR'])
 	})
+
+	it('sets a start date when the task has no date yet', () => {
+		const task = createTask()
+		expect(task.start).toBeNull()
+		expect(task.due).toBeNull()
+
+		applyRecurrenceRuleToTask(task, { frequency: 'DAILY', interval: 1 })
+
+		expect(task.start).not.toBeNull()
+		expect(task.allDay).toBe(true)
+		expect(task.startMoment.format('YYYY-MM-DD')).toBe('2019-01-01')
+	})
+
+	it('applies yearly and first business day rules supported by the editor', () => {
+		const yearly = createTask()
+		applyRecurrenceRuleToTask(yearly, { frequency: 'YEARLY', interval: 1, byMonth: [1], byMonthDay: [1] })
+		const mappedYearly = readRule(yearly)
+		expect(mappedYearly.frequency).toBe('YEARLY')
+		expect(mappedYearly.byMonth).toEqual([1])
+		expect(mappedYearly.byMonthDay).toEqual([1])
+		expect(mappedYearly.isUnsupported).toBe(false)
+
+		const firstBusiness = createTask()
+		applyRecurrenceRuleToTask(firstBusiness, {
+			frequency: 'MONTHLY',
+			interval: 1,
+			byDay: ['MO', 'TU', 'WE', 'TH', 'FR'],
+			bySetPosition: 1,
+		})
+		const mappedBusiness = readRule(firstBusiness)
+		expect(mappedBusiness.frequency).toBe('MONTHLY')
+		expect(mappedBusiness.bySetPosition).toBe(1)
+		expect(mappedBusiness.isUnsupported).toBe(false)
+	})
 })
