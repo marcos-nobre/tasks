@@ -107,6 +107,16 @@ describe('utils/taskKeywords - Portuguese', () => {
 		expect(parseTaskKeywords('X à tarde', { locale }).allDay).toBe(false)
 	})
 
+	it('parses night synonyms as 19:00', () => {
+		for (const text of ['X de noite', 'X a noite', 'X à noite', 'X noite']) {
+			const result = parseTaskKeywords(text, { locale })
+			expect(result.summary).toBe('X')
+			expect(result.due).toBe('2019-01-01T19:00:00')
+			expect(result.allDay).toBe(false)
+		}
+		expect(parseTaskKeywords('Dizer boa noite', { locale })).toEqual(noKeyword('Dizer boa noite'))
+	})
+
 	it('combines named times with dates', () => {
 		expect(parseTaskKeywords('X amanhã à tarde', { locale })).toEqual({
 			summary: 'X',
@@ -158,6 +168,88 @@ describe('utils/taskKeywords - Portuguese', () => {
 		const monthly = parseTaskKeywords('X todo mês', { locale })
 		expect(monthly.recurrenceRule.frequency).toBe('MONTHLY')
 		expect(monthly.recurrenceRule.byMonthDay).toEqual([1])
+	})
+
+	it('parses standalone repetition terms', () => {
+		const weekly = parseTaskKeywords('X semanalmente', { locale })
+		expect(weekly.summary).toBe('X')
+		expect(weekly.due).toBe('2019-01-01T00:00:00')
+		expect(weekly.recurrenceRule).toMatchObject({ frequency: 'WEEKLY', interval: 1, byDay: ['TU'] })
+
+		const monthly = parseTaskKeywords('X mensalmente', { locale })
+		expect(monthly.recurrenceRule).toMatchObject({ frequency: 'MONTHLY', interval: 1, byMonthDay: [1] })
+
+		const yearly = parseTaskKeywords('X anualmente', { locale })
+		expect(yearly.summary).toBe('X')
+		expect(yearly.due).toBe('2019-01-01T00:00:00')
+		expect(yearly.recurrenceRule).toMatchObject({
+			frequency: 'YEARLY',
+			interval: 1,
+			byMonth: [1],
+			byMonthDay: [1],
+		})
+	})
+
+	it('parses a fixed day of the month', () => {
+		const result = parseTaskKeywords('Pagar conta todo dia 1', { locale })
+		expect(result.summary).toBe('Pagar conta')
+		expect(result.due).toBe('2019-01-01T00:00:00')
+		expect(result.recurrenceRule).toMatchObject({ frequency: 'MONTHLY', byMonthDay: [1] })
+
+		const later = parseTaskKeywords('Pagar conta todo dia 1', { locale, now: moment('2019-01-15T12:00:00') })
+		expect(later.due).toBe('2019-02-01T00:00:00')
+	})
+
+	it('parses the first and last business day of the month', () => {
+		const first = parseTaskKeywords('X todo primeiro dia útil', { locale })
+		expect(first.summary).toBe('X')
+		expect(first.due).toBe('2019-01-01T00:00:00')
+		expect(first.recurrenceRule).toEqual({
+			frequency: 'MONTHLY',
+			interval: 1,
+			count: null,
+			until: null,
+			byDay: ['MO', 'TU', 'WE', 'TH', 'FR'],
+			byMonth: [],
+			byMonthDay: [],
+			bySetPosition: 1,
+		})
+
+		const february = parseTaskKeywords('X todo primeiro dia útil', { locale, now: moment('2019-01-05T12:00:00') })
+		expect(february.due).toBe('2019-02-01T00:00:00')
+
+		const last = parseTaskKeywords('X todo último dia útil', { locale })
+		expect(last.summary).toBe('X')
+		expect(last.due).toBe('2019-01-31T00:00:00')
+		expect(last.recurrenceRule.bySetPosition).toBe(-1)
+	})
+
+	it('parses comma separated weekdays', () => {
+		const result = parseTaskKeywords('X toda seg, qua, sex', { locale })
+		expect(result.summary).toBe('X')
+		expect(result.due).toBe('2019-01-02T00:00:00')
+		expect(result.recurrenceRule).toMatchObject({ frequency: 'WEEKLY', byDay: ['MO', 'WE', 'FR'] })
+	})
+
+	it('parses custom intervals', () => {
+		const days = parseTaskKeywords('X a cada 3 dias', { locale })
+		expect(days.summary).toBe('X')
+		expect(days.due).toBe('2019-01-01T00:00:00')
+		expect(days.recurrenceRule).toMatchObject({ frequency: 'DAILY', interval: 3 })
+
+		const weeks = parseTaskKeywords('X a cada 2 semanas', { locale })
+		expect(weeks.recurrenceRule).toMatchObject({ frequency: 'WEEKLY', interval: 2, byDay: ['TU'] })
+
+		const months = parseTaskKeywords('X a cada 3 meses', { locale })
+		expect(months.recurrenceRule).toMatchObject({ frequency: 'MONTHLY', interval: 3, byMonthDay: [1] })
+
+		const years = parseTaskKeywords('X a cada 2 anos', { locale })
+		expect(years.recurrenceRule).toMatchObject({
+			frequency: 'YEARLY',
+			interval: 2,
+			byMonth: [1],
+			byMonthDay: [1],
+		})
 	})
 
 	it('sets daily recurrence for named times', () => {
@@ -264,5 +356,26 @@ describe('utils/taskKeywords - English', () => {
 
 	it('does not recognise Portuguese keywords', () => {
 		expect(parseTaskKeywords('Lavar os pratos @hoje', { locale })).toEqual(noKeyword('Lavar os pratos @hoje'))
+	})
+
+	it('parses repetition terms and intervals', () => {
+		const yearly = parseTaskKeywords('X yearly', { locale })
+		expect(yearly.recurrenceRule).toMatchObject({
+			frequency: 'YEARLY',
+			byMonth: [1],
+			byMonthDay: [1],
+		})
+
+		expect(parseTaskKeywords('X every 2 weeks', { locale }).recurrenceRule).toMatchObject({
+			frequency: 'WEEKLY',
+			interval: 2,
+			byDay: ['TU'],
+		})
+		expect(parseTaskKeywords('X every 3 days', { locale }).recurrenceRule).toMatchObject({
+			frequency: 'DAILY',
+			interval: 3,
+		})
+		expect(parseTaskKeywords('X every month on day 15', { locale }).due).toBe('2019-01-15T00:00:00')
+		expect(parseTaskKeywords('X first business day', { locale }).due).toBe('2019-01-01T00:00:00')
 	})
 })

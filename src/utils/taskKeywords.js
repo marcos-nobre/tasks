@@ -64,6 +64,19 @@ const DICTIONARIES = {
 		],
 		timeConnectors: ['at'],
 		meridiem: true,
+		yearly: ['every year', 'yearly', 'annually'],
+		monthlyDayTriggers: ['every month on day'],
+		intervalPrefixes: ['every'],
+		intervalUnits: {
+			DAILY: ['days', 'day'],
+			WEEKLY: ['weeks', 'week'],
+			MONTHLY: ['months', 'month'],
+			YEARLY: ['years', 'year'],
+		},
+		businessDays: {
+			first: ['first business day', 'first working day', 'first weekday'],
+			last: ['last business day', 'last working day', 'last weekday'],
+		},
 	},
 	pt: {
 		today: ['hoje'],
@@ -85,10 +98,35 @@ const DICTIONARIES = {
 		namedTimes: [
 			{ words: ['de manha'], daily: ['toda manha'], hour: 9, minute: 0 },
 			{ words: ['a tarde'], daily: ['toda tarde'], hour: 13, minute: 0 },
-			{ words: ['de noite'], daily: ['toda noite'], hour: 19, minute: 0 },
+			{ words: ['de noite', 'a noite', 'noite'], daily: ['toda noite'], hour: 19, minute: 0, avoidAfter: ['boa'] },
 		],
 		timeConnectors: ['as', 'a'],
 		meridiem: false,
+		yearly: ['anualmente', 'todo ano', 'todos os anos'],
+		monthlyDayTriggers: ['todo dia', 'todos os dias'],
+		intervalPrefixes: ['a cada'],
+		intervalUnits: {
+			DAILY: ['dias', 'dia'],
+			WEEKLY: ['semanas', 'semana'],
+			MONTHLY: ['meses', 'mes'],
+			YEARLY: ['anos', 'ano'],
+		},
+		businessDays: {
+			first: [
+				'todo primeiro dia util do mes',
+				'todo primeiro dia util',
+				'no primeiro dia util do mes',
+				'no primeiro dia util',
+				'primeiro dia util do mes',
+			],
+			last: [
+				'todo ultimo dia util do mes',
+				'todo ultimo dia util',
+				'no ultimo dia util do mes',
+				'no ultimo dia util',
+				'ultimo dia util do mes',
+			],
+		},
 	},
 }
 
@@ -211,6 +249,75 @@ function buildWeekdayMatcher(dict) {
 }
 
 /**
+ * Finds a monthly day expression like `todo dia 1` or `every month on day 1`.
+ *
+ * @param {string} normalized The normalized string
+ * @param {object} dict The keyword dictionary
+ * @return {{start: number, end: number, day: number}|null}
+ */
+function findMonthlyDayMatch(normalized, dict) {
+	if (!dict.monthlyDayTriggers || dict.monthlyDayTriggers.length === 0) {
+		return null
+	}
+	const triggers = [...dict.monthlyDayTriggers].sort((a, b) => b.length - a.length).map(escapeRegExp)
+	const regex = new RegExp(
+		`${BOUNDARY_BEFORE}(?:${triggers.join('|')})\\s+(\\d{1,2})(?:o|º)?(?:\\s+(?:de cada|do)\\s+mes)?${BOUNDARY_AFTER}`,
+	)
+	const match = regex.exec(normalized)
+	if (!match) {
+		return null
+	}
+	const day = parseInt(match[2], 10)
+	if (day < 1 || day > 31) {
+		return null
+	}
+	return {
+		start: match.index + match[1].length,
+		end: match.index + match[0].length,
+		day,
+	}
+}
+
+/**
+ * Finds an interval expression like `a cada 3 dias` or `every 3 days`.
+ *
+ * @param {string} normalized The normalized string
+ * @param {object} dict The keyword dictionary
+ * @return {{start: number, end: number, count: number, frequency: string}|null}
+ */
+function findIntervalMatch(normalized, dict) {
+	if (!dict.intervalPrefixes || dict.intervalPrefixes.length === 0) {
+		return null
+	}
+	const prefixes = [...dict.intervalPrefixes].sort((a, b) => b.length - a.length).map(escapeRegExp)
+	const unitMap = new Map()
+	for (const [frequency, units] of Object.entries(dict.intervalUnits || {})) {
+		for (const unit of units) {
+			unitMap.set(unit, frequency)
+		}
+	}
+	const units = [...unitMap.keys()].sort((a, b) => b.length - a.length).map(escapeRegExp)
+	const regex = new RegExp(
+		`${BOUNDARY_BEFORE}(?:${prefixes.join('|')})\\s+(\\d{1,2})\\s+(${units.join('|')})${BOUNDARY_AFTER}`,
+	)
+	const match = regex.exec(normalized)
+	if (!match) {
+		return null
+	}
+	const count = parseInt(match[2], 10)
+	const frequency = unitMap.get(match[3])
+	if (!frequency || count < 1) {
+		return null
+	}
+	return {
+		start: match.index + match[1].length,
+		end: match.index + match[0].length,
+		count,
+		frequency,
+	}
+}
+
+/**
  * Collects all date/recurrence keyword candidates found in the text.
  *
  * @param {string} normalized The normalized summary
@@ -233,13 +340,28 @@ function collectDateCandidates(normalized, dict) {
 	addPhraseCandidates(dict.daily, 'daily')
 	addPhraseCandidates(dict.weekly, 'weekly')
 	addPhraseCandidates(dict.monthly, 'monthly')
+	addPhraseCandidates(dict.yearly, 'yearly')
 	for (const namedTime of dict.namedTimes) {
 		addPhraseCandidates(namedTime.daily, 'dailyTime', { hour: namedTime.hour, minute: namedTime.minute })
+	}
+
+	for (const [positionKey, phrases] of Object.entries(dict.businessDays || {})) {
+		addPhraseCandidates(phrases, 'businessDay', { position: positionKey === 'last' ? -1 : 1 })
 	}
 
 	const weekdayMatch = buildWeekdayMatcher(dict)(normalized)
 	if (weekdayMatch) {
 		candidates.push({ ...weekdayMatch, type: 'weekdays' })
+	}
+
+	const monthlyDayMatch = findMonthlyDayMatch(normalized, dict)
+	if (monthlyDayMatch) {
+		candidates.push({ ...monthlyDayMatch, type: 'monthlyDay' })
+	}
+
+	const intervalMatch = findIntervalMatch(normalized, dict)
+	if (intervalMatch) {
+		candidates.push({ ...intervalMatch, type: 'interval' })
 	}
 
 	return candidates
@@ -329,6 +451,13 @@ function collectTimeCandidates(normalized, dict) {
 	for (const namedTime of dict.namedTimes) {
 		for (const phrase of namedTime.words) {
 			const match = findPhrase(normalized, phrase)
+			if (match && namedTime.avoidAfter) {
+				const before = normalized.slice(0, match.start).trimEnd()
+				const previousWord = before.split(/\s+/).pop()
+				if (namedTime.avoidAfter.includes(previousWord)) {
+					continue
+				}
+			}
 			if (match) {
 				candidates.push({
 					...match,
@@ -372,6 +501,77 @@ function findNextWeekday(now, days, time) {
 		if (!time || withTime(candidate, time).isAfter(now)) {
 			return candidate
 		}
+	}
+	return today
+}
+
+const BUSINESS_DAYS = ['MO', 'TU', 'WE', 'TH', 'FR']
+
+/**
+ * Finds the next date (from today on) which falls on a given day of the month.
+ *
+ * @param {moment.Moment} now The current moment
+ * @param {number} dayOfMonth The day of the month (1-31)
+ * @param {{hour: number, minute: number}|null} time Optional time
+ * @return {moment.Moment}
+ */
+function findNextMonthlyDay(now, dayOfMonth, time) {
+	const today = now.clone().startOf('day')
+	for (let offset = 0; offset < 24; offset++) {
+		const monthStart = today.clone().startOf('month').add(offset, 'month')
+		if (dayOfMonth > monthStart.daysInMonth()) {
+			continue
+		}
+		const candidate = monthStart.clone().date(dayOfMonth)
+		if (candidate.isBefore(today)) {
+			continue
+		}
+		if (time && !withTime(candidate, time).isAfter(now)) {
+			continue
+		}
+		return candidate
+	}
+	return today
+}
+
+/**
+ * Returns the first or last business day (Monday to Friday) of a month.
+ *
+ * @param {moment.Moment} monthStart The first day of the month
+ * @param {number} position `1` for the first, `-1` for the last business day
+ * @return {moment.Moment}
+ */
+function getBusinessDayOfMonth(monthStart, position) {
+	const candidate = position === -1
+		? monthStart.clone().endOf('month').startOf('day')
+		: monthStart.clone().startOf('day')
+	const step = position === -1 ? -1 : 1
+	while (candidate.isoWeekday() > 5) {
+		candidate.add(step, 'day')
+	}
+	return candidate
+}
+
+/**
+ * Finds the next first or last business day of a month (from today on).
+ *
+ * @param {moment.Moment} now The current moment
+ * @param {number} position `1` for the first, `-1` for the last business day
+ * @param {{hour: number, minute: number}|null} time Optional time
+ * @return {moment.Moment}
+ */
+function findNextBusinessDay(now, position, time) {
+	const today = now.clone().startOf('day')
+	for (let offset = 0; offset < 24; offset++) {
+		const monthStart = today.clone().startOf('month').add(offset, 'month').startOf('month')
+		const candidate = getBusinessDayOfMonth(monthStart, position)
+		if (candidate.isBefore(today)) {
+			continue
+		}
+		if (time && !withTime(candidate, time).isAfter(now)) {
+			continue
+		}
+		return candidate
 	}
 	return today
 }
@@ -491,10 +691,55 @@ export function parseTaskKeywords(summary, { now = moment(), locale = 'en' } = {
 			}
 			recurrenceRule = createRecurrenceRule({ frequency: 'MONTHLY', byMonthDay: [date.date()] })
 			break
+		case 'yearly':
+			if (time && !withTime(today, time).isAfter(base)) {
+				date = today.clone().add(1, 'year')
+			}
+			recurrenceRule = createRecurrenceRule({
+				frequency: 'YEARLY',
+				byMonth: [date.month() + 1],
+				byMonthDay: [date.date()],
+			})
+			break
+		case 'monthlyDay':
+			date = findNextMonthlyDay(base, dateCandidate.day, time)
+			recurrenceRule = createRecurrenceRule({
+				frequency: 'MONTHLY',
+				byMonthDay: [dateCandidate.day],
+			})
+			break
+		case 'businessDay':
+			date = findNextBusinessDay(base, dateCandidate.position, time)
+			recurrenceRule = createRecurrenceRule({
+				frequency: 'MONTHLY',
+				byDay: BUSINESS_DAYS,
+				bySetPosition: dateCandidate.position,
+			})
+			break
 		case 'weekdays':
 			date = findNextWeekday(base, dateCandidate.days, time)
 			recurrenceRule = createRecurrenceRule({ frequency: 'WEEKLY', byDay: dateCandidate.days })
 			break
+		case 'interval': {
+			const ruleProps = {
+				frequency: dateCandidate.frequency,
+				interval: dateCandidate.count,
+			}
+			const intervalUnits = { DAILY: 'days', WEEKLY: 'weeks', MONTHLY: 'months', YEARLY: 'years' }
+			if (dateCandidate.frequency === 'WEEKLY') {
+				ruleProps.byDay = [JS_DAY_TO_DAY[today.day()]]
+			} else if (dateCandidate.frequency === 'MONTHLY') {
+				ruleProps.byMonthDay = [today.date()]
+			} else if (dateCandidate.frequency === 'YEARLY') {
+				ruleProps.byMonth = [today.month() + 1]
+				ruleProps.byMonthDay = [today.date()]
+			}
+			if (time && !withTime(today, time).isAfter(base)) {
+				date = today.clone().add(dateCandidate.count, intervalUnits[dateCandidate.frequency])
+			}
+			recurrenceRule = createRecurrenceRule(ruleProps)
+			break
+		}
 		}
 	}
 

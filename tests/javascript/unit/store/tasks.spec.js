@@ -177,4 +177,26 @@ describe('store/tasks - createTask keywords', () => {
 		expect(task.recurrenceRule.frequency).toBe('WEEKLY')
 		expect(task.recurrenceRule.byDay).toEqual(['FR'])
 	})
+
+	it('creates recurring tasks with interval and business day keywords', async () => {
+		const calendar = createCalendar()
+		const context = createContext()
+
+		await actions.createTask(context, { summary: 'Relatório a cada 3 meses', calendar })
+
+		const [task] = createdTasks(context)
+		expect(task.summary).toBe('Relatório')
+		expect(task.recurrenceRule.frequency).toBe('MONTHLY')
+		expect(task.recurrenceRule.interval).toBe(3)
+		expect(calendar.dav.createVObject.mock.calls[0][0]).toContain('INTERVAL=3')
+
+		const calendar2 = createCalendar()
+		const context2 = createContext()
+		await actions.createTask(context2, { summary: 'Fechamento todo primeiro dia útil', calendar: calendar2 })
+		const [task2] = createdTasks(context2)
+		expect(task2.summary).toBe('Fechamento')
+		expect(task2.recurrenceRule.frequency).toBe('MONTHLY')
+		expect(task2.recurrenceRule.bySetPosition).toBe(1)
+		expect(calendar2.dav.createVObject.mock.calls[0][0]).toContain('BYSETPOS=1')
+	})
 })
