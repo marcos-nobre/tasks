@@ -30,11 +30,12 @@ import Task from '../models/task.js'
 
 import { showError } from '@nextcloud/dialogs'
 import { emit } from '@nextcloud/event-bus'
-import { translate as t } from '@nextcloud/l10n'
+import { getLanguage, translate as t } from '@nextcloud/l10n'
 import moment from '@nextcloud/moment'
 
 import ICAL from 'ical.js'
 import { randomUUID } from '../utils/crypto.js'
+import { parseTaskKeywords } from '../utils/taskKeywords.js'
 
 /**
  * Clone an ICAL.Time without triggering timezone lookups.
@@ -856,9 +857,13 @@ const actions = {
 		const task = new Task('BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//Nextcloud Tasks v' + appVersion + '\nEND:VCALENDAR', taskData.calendar)
 
 		const parsed = parseString(taskData.summary)
+		const keywords = parseTaskKeywords(parsed.summary, {
+			now: moment(),
+			locale: getLanguage(),
+		})
 
 		task.created = ICAL.Time.fromJSDate(new Date(), true)
-		task.summary = parsed.summary
+		task.summary = keywords.summary
 		task.tags = parsed.tags
 		task.hidesubtasks = 0
 		if (taskData.priority) {
@@ -870,14 +875,19 @@ const actions = {
 		if (taskData.note) {
 			task.note = taskData.note
 		}
-		if (taskData.due) {
-			task.due = taskData.due
-		}
-		if (taskData.start) {
-			task.start = taskData.start
-		}
-		if (taskData.allDay) {
-			task.allDay = taskData.allDay
+		if (keywords.hasKeyword) {
+			// Keywords take precedence over defaults passed by the caller
+			task.due = momentToICALTime(moment(keywords.due), keywords.allDay)
+		} else {
+			if (taskData.due) {
+				task.due = taskData.due
+			}
+			if (taskData.start) {
+				task.start = taskData.start
+			}
+			if (taskData.allDay) {
+				task.allDay = taskData.allDay
+			}
 		}
 		if (taskData.related) {
 			task.related = taskData.related
@@ -888,6 +898,9 @@ const actions = {
 					await context.dispatch('setPercentComplete', { task: parent, complete: 0 })
 				}
 			}
+		}
+		if (keywords.recurrenceRule) {
+			applyRecurrenceRuleToTask(task, keywords.recurrenceRule)
 		}
 
 		const vData = ICAL.stringify(task.jCal)
