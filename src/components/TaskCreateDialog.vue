@@ -45,6 +45,9 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 					:placeholder="t('tasks', 'Task summary')"
 					:disabled="loading">
 			</div>
+			<NcNoteCard type="info" class="keyword-hint">
+				{{ keywordHint }}
+			</NcNoteCard>
 
 			<div class="property property__notes">
 				<TextBoxOutline :size="20" />
@@ -96,6 +99,7 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcModal from '@nextcloud/vue/components/NcModal'
+import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 
 import Check from 'vue-material-design-icons/Check.vue'
 import TextBoxOutline from 'vue-material-design-icons/TextBoxOutline.vue'
@@ -112,6 +116,7 @@ export default {
 		NcEmptyContent,
 		NcLoadingIcon,
 		NcModal,
+		NcNoteCard,
 		TextBoxOutline,
 		ViewHeadline,
 	},
@@ -145,6 +150,9 @@ export default {
 		}),
 		createdMessage() {
 			return t('tasks', '"{task}" was added to "{calendar}"', { task: this.pendingSummary, calendar: this.pendingCalendar.displayName }, undefined, { sanitize: false, escape: false })
+		},
+		keywordHint() {
+			return t('tasks', 'Tip: add keywords like @today, @tomorrow or every friday to set due dates and repetitions.')
 		},
 	},
 

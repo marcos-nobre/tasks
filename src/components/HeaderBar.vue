@@ -27,6 +27,7 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 				v-model="newTaskName"
 				:label="placeholder"
 				:placeholder="placeholder"
+				:title="keywordHint"
 				autocomplete="off"
 				class="reactive"
 				trailing-button-icon="arrowEnd"
@@ -108,6 +109,10 @@ export default {
 			default:
 				return t('tasks', 'Add a task to "{calendar}"…', { calendar: this.calendar.displayName }, undefined, { sanitize: false, escape: false })
 			}
+		},
+
+		keywordHint() {
+			return t('tasks', 'Tip: add keywords like @today, @tomorrow or every friday to set due dates and repetitions.')
 		},
 	},
 	methods: {
