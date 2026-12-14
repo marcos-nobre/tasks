@@ -352,6 +352,7 @@ OC.L10N.register(
     "{time} before the task starts" : "{time} antes do início da tarefa",
     "{time} before the task is due" : "{time} antes do prazo da tarefa",
     "{time} after the task starts" : "{time} depois do início da tarefa",
-    "{time} after the task is due" : "{time} depois do prazo da tarefa"
+    "{time} after the task is due" : "{time} depois do prazo da tarefa",
+    "Tip: add keywords like @today, @tomorrow or every friday to set due dates and repetitions." : "Dica: adicione palavras-chave como @hoje, @amanhã ou toda sexta para definir prazos e repetições."
 },
 "nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");
