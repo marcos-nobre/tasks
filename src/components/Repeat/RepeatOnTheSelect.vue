@@ -47,6 +47,15 @@ export default {
 			const dayNames = getDayNames()
 
 			return [{
+				label: t('tasks', 'day'),
+				value: ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'],
+			}, {
+				label: t('tasks', 'weekday'),
+				value: ['MO', 'TU', 'WE', 'TH', 'FR'],
+			}, {
+				label: t('tasks', 'weekend day'),
+				value: ['SU', 'SA'],
+			}, {
 				label: dayNames[1],
 				value: ['MO'],
 			}, {
@@ -67,15 +76,6 @@ export default {
 			}, {
 				label: dayNames[0],
 				value: ['SU'],
-			}, {
-				label: t('tasks', 'day'),
-				value: ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'],
-			}, {
-				label: t('tasks', 'weekday'),
-				value: ['MO', 'TU', 'WE', 'TH', 'FR'],
-			}, {
-				label: t('tasks', 'weekend day'),
-				value: ['SU', 'SA'],
 			}]
 		},
 
