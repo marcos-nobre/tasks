@@ -152,7 +152,7 @@ export default {
 			return t('tasks', '"{task}" was added to "{calendar}"', { task: this.pendingSummary, calendar: this.pendingCalendar.displayName }, undefined, { sanitize: false, escape: false })
 		},
 		keywordHint() {
-			return t('tasks', 'Tip: add keywords like @today, @tomorrow or every friday to set due dates and repetitions.')
+			return t('tasks', 'Tip: add keywords like @today, @tomorrow, 2027-01-04 or every friday to set due dates and repetitions.')
 		},
 	},
 
