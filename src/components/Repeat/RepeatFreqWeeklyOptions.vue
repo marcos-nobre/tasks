@@ -17,6 +17,16 @@
 				{{ option.label }}
 			</NcButton>
 		</div>
+		<div class="repeat-option-set-section__grid repeat-option-set-section__grid--presets">
+			<NcButton :variant="isWeekdays ? 'primary' : 'secondary'"
+				@click="setPreset(['MO', 'TU', 'WE', 'TH', 'FR'])">
+				{{ t('tasks', 'Weekdays') }}
+			</NcButton>
+			<NcButton :variant="isWeekend ? 'primary' : 'secondary'"
+				@click="setPreset(['SA', 'SU'])">
+				{{ t('tasks', 'Weekend') }}
+			</NcButton>
+		</div>
 	</div>
 </template>
 
@@ -37,7 +47,7 @@ export default {
 		},
 	},
 
-	emits: ['addByDay', 'removeByDay'],
+	emits: ['addByDay', 'removeByDay', 'setByDay'],
 
 	computed: {
 		options() {
@@ -73,10 +83,31 @@ export default {
 				selected: this.byDay.includes('SU'),
 			}]
 		},
+		/**
+		 * Checks whether the current selection contains exactly the weekdays.
+		 *
+		 * @return {boolean}
+		 */
+		isWeekdays() {
+			return this.byDay.slice().sort().join(',') === ['MO', 'TU', 'WE', 'TH', 'FR'].sort().join(',')
+		},
+
+		/**
+		 * Checks whether the current selection contains exactly the weekend days.
+		 *
+		 * @return {boolean}
+		 */
+		isWeekend() {
+			return this.byDay.slice().sort().join(',') === ['SA', 'SU'].sort().join(',')
+		},
 	},
 
 	methods: {
 		t,
+
+		setPreset(days) {
+			this.$emit('setByDay', days)
+		},
 
 		toggleByDay(day) {
 			if (this.byDay.indexOf(day) === -1) {

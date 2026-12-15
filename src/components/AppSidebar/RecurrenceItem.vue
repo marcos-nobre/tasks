@@ -55,7 +55,8 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 				<RepeatFreqWeeklyOptions v-if="isFreqWeekly"
 					:by-day="localRule.byDay"
 					@add-by-day="addByDay"
-					@remove-by-day="removeByDay" />
+					@remove-by-day="removeByDay"
+					@set-by-day="setByDay" />
 				<RepeatFreqMonthlyOptions v-if="isFreqMonthly"
 					:by-day="localRule.byDay"
 					:by-month-day="localRule.byMonthDay"
@@ -65,7 +66,8 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 					@change-by-day="setByDay"
 					@change-by-set-position="setBySetPosition"
 					@change-to-by-set-position="changeToBySetPositionMonthly"
-					@change-to-by-month-day="changeToByDayMonthly" />
+					@change-to-by-month-day="changeToByDayMonthly"
+					@set-weekday-preset="setWeekdayPreset" />
 				<RepeatFreqYearlyOptions v-if="isFreqYearly"
 					:by-day="localRule.byDay"
 					:by-month="localRule.byMonth"
@@ -107,6 +109,7 @@ import RepeatFreqWeeklyOptions from '../Repeat/RepeatFreqWeeklyOptions.vue'
 import RepeatFreqMonthlyOptions from '../Repeat/RepeatFreqMonthlyOptions.vue'
 import RepeatFreqYearlyOptions from '../Repeat/RepeatFreqYearlyOptions.vue'
 import RepeatEndRepeat from '../Repeat/RepeatEndRepeat.vue'
+import { getTranslatedOrdinalNumber } from '../../filters/recurrenceRuleFormat.js'
 import moment from '@nextcloud/moment'
 
 export default {
@@ -200,8 +203,38 @@ export default {
 
 			// Add by-day info for weekly
 			if (rule.frequency === 'WEEKLY' && rule.byDay && rule.byDay.length > 0) {
-				const dayNames = rule.byDay.map(day => this.getDayName(day)).join(', ')
-				summary += ' ' + t('tasks', 'on {days}', { days: dayNames })
+				if (this.isWeekdaysList(rule.byDay)) {
+					summary += ' ' + t('tasks', 'on weekdays')
+				} else {
+					const dayNames = rule.byDay.map(day => this.getDayName(day)).join(', ')
+					summary += ' ' + t('tasks', 'on {days}', { days: dayNames })
+				}
+			}
+
+			// Add monthly details
+			if (rule.frequency === 'MONTHLY') {
+				if (rule.byMonthDay && rule.byMonthDay.length > 0) {
+					summary += ' ' + t('tasks', 'on day {days}', { days: rule.byMonthDay.join(', ') })
+				} else if (rule.bySetPosition !== null && rule.bySetPosition !== undefined && rule.byDay && rule.byDay.length > 0) {
+					const ordinal = getTranslatedOrdinalNumber(rule.bySetPosition)
+					if (this.isWeekdaysList(rule.byDay)) {
+						summary += ' ' + t('tasks', 'on the {ordinal} weekday of the month', { ordinal })
+					} else {
+						const dayNames = rule.byDay.map(day => this.getDayName(day)).join(', ')
+						summary += ' ' + t('tasks', 'on the {ordinal} {dayNames}', { ordinal, dayNames })
+					}
+				}
+			}
+
+			// Add yearly details
+			if (rule.frequency === 'YEARLY') {
+				if (rule.byMonth && rule.byMonth.length > 0) {
+					const monthNames = rule.byMonth.map(month => this.getMonthName(month)).join(', ')
+					summary += ' ' + t('tasks', 'in {months}', { months: monthNames })
+				}
+				if (rule.byMonthDay && rule.byMonthDay.length > 0) {
+					summary += ' ' + t('tasks', 'on day {days}', { days: rule.byMonthDay.join(', ') })
+				}
 			}
 
 			if (rule.until) {
@@ -239,6 +272,28 @@ export default {
 				SU: t('tasks', 'Sunday'),
 			}
 			return dayMap[day] || day
+		},
+
+		getMonthName(month) {
+			const monthNames = [
+				t('tasks', 'January'),
+				t('tasks', 'February'),
+				t('tasks', 'March'),
+				t('tasks', 'April'),
+				t('tasks', 'May'),
+				t('tasks', 'June'),
+				t('tasks', 'July'),
+				t('tasks', 'August'),
+				t('tasks', 'September'),
+				t('tasks', 'October'),
+				t('tasks', 'November'),
+				t('tasks', 'December'),
+			]
+			return monthNames[month - 1] || String(month)
+		},
+
+		isWeekdaysList(byDay) {
+			return byDay.slice().sort().join(',') === ['FR', 'MO', 'TH', 'TU', 'WE'].join(',')
 		},
 
 		getTranslatedFrequency(frequency, interval) {
@@ -352,6 +407,12 @@ export default {
 
 		setByDay(byDay) {
 			this.localRule.byDay = byDay
+		},
+
+		setWeekdayPreset(position) {
+			this.localRule.byMonthDay = []
+			this.localRule.byDay = ['MO', 'TU', 'WE', 'TH', 'FR']
+			this.localRule.bySetPosition = position
 		},
 
 		setBySetPosition(position) {

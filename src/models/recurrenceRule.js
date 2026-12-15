@@ -12,6 +12,8 @@ import { getWeekDayFromDate } from '../utils/recurrence.js'
 
 import { DateTimeValue, RecurValue } from '@nextcloud/calendar-js'
 
+import ICAL from 'ical.js'
+
 /**
  * Converts a DateTimeValue to a JavaScript Date object
  *
@@ -528,6 +530,13 @@ function getDefaultRecurrenceRuleObjectForRecurrenceValue(recurrenceRuleValue, p
  * @param {object} recurrenceRule The recurrence rule data
  */
 function applyRecurrenceRuleToTask(task, recurrenceRule) {
+	// Recurring tasks need a date, otherwise the RRULE has no occurrence.
+	if (!task.start && !task.due && recurrenceRule.frequency && recurrenceRule.frequency !== 'NONE') {
+		const now = ICAL.Time.now()
+		now.isDate = true
+		task.setStart(now)
+	}
+
 	// Create base RecurValue with frequency and interval
 	const recurrenceValue = RecurValue.fromData({
 		freq: recurrenceRule.frequency,

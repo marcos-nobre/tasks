@@ -38,6 +38,16 @@
 			<RepeatOnTheSelect :by-day="byDay"
 				:disabled="byMonthDayEnabled"
 				@change="changeByDay" />
+			<div class="repeat-option-set-section__grid repeat-option-set-section__grid--presets">
+				<NcButton :variant="isWeekdayPreset(1) ? 'primary' : 'secondary'"
+					@click="$emit('setWeekdayPreset', 1)">
+					{{ t('tasks', 'First weekday') }}
+				</NcButton>
+				<NcButton :variant="isWeekdayPreset(-1) ? 'primary' : 'secondary'"
+					@click="$emit('setWeekdayPreset', -1)">
+					{{ t('tasks', 'Last weekday') }}
+				</NcButton>
+			</div>
 		</div>
 	</div>
 </template>
@@ -93,6 +103,7 @@ export default {
 		'changeToBySetPosition',
 		'changeByDay',
 		'changeBySetPosition',
+		'setWeekdayPreset',
 	],
 
 	computed: {
@@ -167,6 +178,19 @@ export default {
 
 		changeBySetPosition(value) {
 			this.$emit('changeBySetPosition', value)
+		},
+
+		/**
+		 * Checks whether the first or last weekday preset is selected.
+		 *
+		 * @param {number} position `1` for the first, `-1` for the last weekday
+		 * @return {boolean}
+		 */
+		isWeekdayPreset(position) {
+			const sortedDays = this.byDay.slice().sort().join(',')
+			return !this.byMonthDayEnabled
+				&& this.bySetPosition === position
+				&& sortedDays === ['FR', 'MO', 'TH', 'TU', 'WE'].join(',')
 		},
 	},
 }
