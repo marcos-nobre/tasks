@@ -42,6 +42,7 @@ import { sort } from '../store/storeHelper.js'
 import { updateSelection } from '../utils/taskSelection.js'
 import { computeGroupDropOrder, computeSortOrderChanges } from '../utils/taskReorder.js'
 import { setDragSession, getDragSession, clearDragSession } from '../utils/taskDragSession.js'
+import { setTaskGroupDragImage, clearTaskDragImage } from '../utils/taskDragImage.js'
 
 import { Sortable } from 'sortablejs-vue3'
 import { mapGetters, mapActions, mapMutations } from 'vuex'
@@ -57,6 +58,8 @@ export default {
 				isSelected: (key) => this.selectedTaskKeys.includes(key),
 				getSelectedUris: () => this.getSelectedTasks().map(task => task.uri),
 				getSelectionCount: () => this.selectedTaskKeys.length,
+				getSelectedElements: () => this.getSelectedElements(),
+				setDragImage: (dataTransfer, draggedElement, pointer) => this.setSelectionDragImage(dataTransfer, draggedElement, pointer),
 			},
 		}
 	},
@@ -78,6 +81,7 @@ export default {
 		return {
 			selectedTaskKeys: [],
 			selectionAnchorKey: null,
+			pointerDown: null,
 		}
 	},
 	computed: {
@@ -126,6 +130,7 @@ export default {
 		document.removeEventListener('keydown', this.onDocumentKeydown)
 		document.removeEventListener('mousedown', this.onDocumentMouseDown)
 		clearDragSession()
+		clearTaskDragImage()
 	},
 	methods: {
 		...mapActions([
@@ -193,6 +198,43 @@ export default {
 		},
 
 		/**
+		 * Returns the rendered task items which are part of the selection
+		 * in display order.
+		 *
+		 * @return {Array<HTMLElement>} The selected task items
+		 */
+		getSelectedElements() {
+			const selectedKeys = new Set(this.selectedTaskKeys)
+			return Array.from(this.$el?.children ?? [])
+				.filter(element => element.classList?.contains('task-item')
+					&& selectedKeys.has(element.dataset?.taskKey))
+		},
+
+		/**
+		 * Sets the drag image of a multi-selection drag to all selected task items.
+		 *
+		 * @param {DataTransfer} dataTransfer The dataTransfer object of the drag event
+		 * @param {HTMLElement} draggedElement The dragged task item
+		 * @param {object} [pointer] The pointer position of the drag event
+		 * @param {number} [pointer.x] The x coordinate
+		 * @param {number} [pointer.y] The y coordinate
+		 * @return {boolean} If the drag image was set
+		 */
+		setSelectionDragImage(dataTransfer, draggedElement, pointer = {}) {
+			const elements = this.getSelectedElements()
+			if (elements.length < 2) {
+				return false
+			}
+			const pointerX = pointer.x || this.pointerDown?.x || 0
+			const pointerY = pointer.y || this.pointerDown?.y || 0
+			return setTaskGroupDragImage(dataTransfer, elements, {
+				draggedElement: draggedElement ?? elements[0],
+				pointerX,
+				pointerY,
+			})
+		},
+
+		/**
 		 * Clears the task selection.
 		 */
 		clearSelection() {
@@ -246,6 +288,8 @@ export default {
 		 * @param {object} event The mousedown event
 		 */
 		onTaskMouseDown(event) {
+			// Remember the pointer position as fallback for the drag image offsets.
+			this.pointerDown = { x: event.clientX, y: event.clientY }
 			if (this.disabled) {
 				return
 			}

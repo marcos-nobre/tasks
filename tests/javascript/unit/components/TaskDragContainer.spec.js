@@ -370,4 +370,48 @@ describe('TaskDragContainer.vue', () => {
 
 		wrapper.unmount()
 	})
+
+	it('Checks the selected task items used for the drag image.', () => {
+		const items = createTaskItems()
+		const wrapper = shallowMount(TaskDragContainer, {
+			global: {
+				plugins: [store, router],
+			},
+			props: {
+				tasks: items,
+			},
+		})
+		wrapper.vm.$store.commit('setSetting', { type: 'sortOrder', value: 'manual' })
+		wrapper.vm.$store.commit('setSetting', { type: 'sortDirection', value: false })
+
+		const keys = wrapper.vm.sortedTasks.map(task => task.key)
+		const elements = keys.map(key => {
+			const taskItem = document.createElement('li')
+			taskItem.classList.add('task-item')
+			taskItem.dataset.taskKey = key
+			wrapper.element.appendChild(taskItem)
+			return taskItem
+		})
+
+		// The selected elements are returned in display order.
+		wrapper.vm.selectedTaskKeys = [keys[2], keys[0]]
+		expect(wrapper.vm.getSelectedElements()).toEqual([elements[0], elements[2]])
+
+		const dataTransfer = { setDragImage: vi.fn() }
+		// With only one selected element no group drag image is set.
+		wrapper.vm.selectedTaskKeys = [keys[0]]
+		expect(wrapper.vm.setSelectionDragImage(dataTransfer, elements[0])).toBe(false)
+		expect(dataTransfer.setDragImage).not.toHaveBeenCalled()
+
+		// With multiple selected elements the group drag image is set.
+		wrapper.vm.selectedTaskKeys = [keys[0], keys[2]]
+		expect(wrapper.vm.setSelectionDragImage(dataTransfer, elements[0])).toBe(true)
+		expect(dataTransfer.setDragImage).toHaveBeenCalledTimes(1)
+
+		// The drag image is removed when the drag ends.
+		document.dispatchEvent(new Event('dragend'))
+		expect(document.querySelectorAll('[data-tasks-drag-image]')).toHaveLength(0)
+
+		wrapper.unmount()
+	})
 })

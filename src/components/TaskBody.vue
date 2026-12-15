@@ -567,6 +567,8 @@ export default {
 			// Export the multi selection so drop targets can handle the whole group.
 			if (this.isTaskSelected && this.taskDragSelection?.getSelectionCount() > 1) {
 				e.dataTransfer.setData(TASK_SELECTION_MIME, JSON.stringify(this.taskDragSelection.getSelectedUris()))
+				// Show all selected tasks as drag image.
+				this.taskDragSelection.setDragImage?.(e.dataTransfer, this.$refs.taskItem, { x: e.clientX, y: e.clientY })
 			}
 		},
 
@@ -802,7 +804,8 @@ $breakpoint-mobile: 1024px;
 		}
 	}
 
-	&.sortable-ghost {
+	&.sortable-ghost,
+	&.task-item--drag-image {
 		filter: drop-shadow(0 0 3px var(--color-primary-element));
 		z-index: 5;
 	}
