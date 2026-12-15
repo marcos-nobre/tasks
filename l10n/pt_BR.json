@@ -352,6 +352,7 @@
     "{time} after the task starts" : "{time} depois do início da tarefa",
     "{time} after the task is due" : "{time} depois do prazo da tarefa",
     "Tip: add keywords like @today, @tomorrow or every friday to set due dates and repetitions." : "Dica: adicione palavras-chave como @hoje, @amanhã ou toda sexta para definir prazos e repetições.",
+    "Tip: add keywords like @today, @tomorrow, 2027-01-04 or every friday to set due dates and repetitions." : "Dica: adicione palavras-chave como @hoje, @amanhã, 2027-01-04 ou toda sexta para definir prazos e repetições.",
     "second" : "segundo",
     "day" : "todos os dias",
     "First weekday" : "Primeiro dia de semana",
