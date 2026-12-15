@@ -24,18 +24,18 @@
 import { Calendar } from './calendars.js'
 import { findVTODObyUid } from './cdav-requests.js'
 import { isParentInList, momentToICALTime, parseString } from './storeHelper.js'
-import { getDefaultRecurrenceRuleObject } from '../models/recurrenceRule.js'
+import { applyRecurrenceRuleToTask, getDefaultRecurrenceRuleObject } from '../models/recurrenceRule.js'
 import SyncStatus from '../models/syncStatus.js'
 import Task from '../models/task.js'
 
-import { DateTimeValue, RecurValue } from '@nextcloud/calendar-js'
 import { showError } from '@nextcloud/dialogs'
 import { emit } from '@nextcloud/event-bus'
-import { translate as t } from '@nextcloud/l10n'
+import { getLanguage, translate as t } from '@nextcloud/l10n'
 import moment from '@nextcloud/moment'
 
 import ICAL from 'ical.js'
 import { randomUUID } from '../utils/crypto.js'
+import { parseTaskKeywords } from '../utils/taskKeywords.js'
 
 /**
  * Clone an ICAL.Time without triggering timezone lookups.
@@ -857,9 +857,13 @@ const actions = {
 		const task = new Task('BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//Nextcloud Tasks v' + appVersion + '\nEND:VCALENDAR', taskData.calendar)
 
 		const parsed = parseString(taskData.summary)
+		const keywords = parseTaskKeywords(parsed.summary, {
+			now: moment(),
+			locale: getLanguage(),
+		})
 
 		task.created = ICAL.Time.fromJSDate(new Date(), true)
-		task.summary = parsed.summary
+		task.summary = keywords.summary
 		task.tags = parsed.tags
 		task.hidesubtasks = 0
 		if (taskData.priority) {
@@ -871,14 +875,19 @@ const actions = {
 		if (taskData.note) {
 			task.note = taskData.note
 		}
-		if (taskData.due) {
-			task.due = taskData.due
-		}
-		if (taskData.start) {
-			task.start = taskData.start
-		}
-		if (taskData.allDay) {
-			task.allDay = taskData.allDay
+		if (keywords.hasKeyword) {
+			// Keywords take precedence over defaults passed by the caller
+			task.due = momentToICALTime(moment(keywords.due), keywords.allDay)
+		} else {
+			if (taskData.due) {
+				task.due = taskData.due
+			}
+			if (taskData.start) {
+				task.start = taskData.start
+			}
+			if (taskData.allDay) {
+				task.allDay = taskData.allDay
+			}
 		}
 		if (taskData.related) {
 			task.related = taskData.related
@@ -889,6 +898,9 @@ const actions = {
 					await context.dispatch('setPercentComplete', { task: parent, complete: 0 })
 				}
 			}
+		}
+		if (keywords.recurrenceRule) {
+			applyRecurrenceRuleToTask(task, keywords.recurrenceRule)
 		}
 
 		const vData = ICAL.stringify(task.jCal)
@@ -1673,61 +1685,7 @@ const actions = {
 	 * @param {object} data.recurrenceRule The recurrence rule data
 	 */
 	async setRecurrenceRule(context, { task, recurrenceRule }) {
-		// Create base RecurValue with frequency and interval
-		const recurrenceValue = RecurValue.fromData({
-			freq: recurrenceRule.frequency,
-			interval: recurrenceRule.interval || 1,
-		})
-
-		// Use setComponent() for by-parts (following Calendar app pattern)
-		// Add BYDAY if provided (for weekly, monthly, yearly)
-		if (recurrenceRule.byDay && recurrenceRule.byDay.length > 0) {
-			recurrenceValue.setComponent('BYDAY', recurrenceRule.byDay)
-		}
-
-		// Add BYMONTH if provided (for yearly)
-		if (recurrenceRule.byMonth && recurrenceRule.byMonth.length > 0) {
-			recurrenceValue.setComponent('BYMONTH', recurrenceRule.byMonth)
-		}
-
-		// Add BYMONTHDAY if provided (for monthly, yearly)
-		if (recurrenceRule.byMonthDay && recurrenceRule.byMonthDay.length > 0) {
-			recurrenceValue.setComponent('BYMONTHDAY', recurrenceRule.byMonthDay)
-		}
-
-		// Add BYSETPOS if provided (for "on the first/last" options)
-		if (recurrenceRule.bySetPosition !== null && recurrenceRule.bySetPosition !== undefined) {
-			recurrenceValue.setComponent('BYSETPOS', [recurrenceRule.bySetPosition])
-		}
-
-		// Set end condition
-		if (recurrenceRule.until) {
-			recurrenceValue.until = DateTimeValue.fromJSDate(new Date(recurrenceRule.until), { zone: 'utc' })
-		} else if (recurrenceRule.count) {
-			recurrenceValue.count = recurrenceRule.count
-		}
-
-		// Convert RecurValue to ICAL.Recur
-		const icalRecur = recurrenceValue.toICALJs()
-
-		// Add or update the RRULE property on the vtodo
-		task.vtodo.removeAllProperties('rrule')
-		task.vtodo.updatePropertyWithValue('rrule', icalRecur)
-
-		// Update the task model
-		task._recurrenceRule = {
-			recurrenceRuleValue: recurrenceValue,
-			frequency: recurrenceRule.frequency,
-			interval: recurrenceRule.interval || 1,
-			count: recurrenceRule.count || null,
-			until: recurrenceRule.until || null,
-			byDay: recurrenceRule.byDay || [],
-			byMonth: recurrenceRule.byMonth || [],
-			byMonthDay: recurrenceRule.byMonthDay || [],
-			bySetPosition: recurrenceRule.bySetPosition || null,
-			isUnsupported: false,
-		}
-		task._hasMultipleRRules = false
+		applyRecurrenceRuleToTask(task, recurrenceRule)
 
 		await context.dispatch('updateTask', task)
 	},

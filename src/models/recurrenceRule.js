@@ -10,6 +10,8 @@
 
 import { getWeekDayFromDate } from '../utils/recurrence.js'
 
+import { DateTimeValue, RecurValue } from '@nextcloud/calendar-js'
+
 /**
  * Converts a DateTimeValue to a JavaScript Date object
  *
@@ -518,7 +520,73 @@ function getDefaultRecurrenceRuleObjectForRecurrenceValue(recurrenceRuleValue, p
 	})
 }
 
+/**
+ * Applies a recurrence rule to a task by writing the RRULE property and
+ * updating the task model.
+ *
+ * @param {import('./task.js').default} task The task to update
+ * @param {object} recurrenceRule The recurrence rule data
+ */
+function applyRecurrenceRuleToTask(task, recurrenceRule) {
+	// Create base RecurValue with frequency and interval
+	const recurrenceValue = RecurValue.fromData({
+		freq: recurrenceRule.frequency,
+		interval: recurrenceRule.interval || 1,
+	})
+
+	// Use setComponent() for by-parts (following Calendar app pattern)
+	// Add BYDAY if provided (for weekly, monthly, yearly)
+	if (recurrenceRule.byDay && recurrenceRule.byDay.length > 0) {
+		recurrenceValue.setComponent('BYDAY', recurrenceRule.byDay)
+	}
+
+	// Add BYMONTH if provided (for yearly)
+	if (recurrenceRule.byMonth && recurrenceRule.byMonth.length > 0) {
+		recurrenceValue.setComponent('BYMONTH', recurrenceRule.byMonth)
+	}
+
+	// Add BYMONTHDAY if provided (for monthly, yearly)
+	if (recurrenceRule.byMonthDay && recurrenceRule.byMonthDay.length > 0) {
+		recurrenceValue.setComponent('BYMONTHDAY', recurrenceRule.byMonthDay)
+	}
+
+	// Add BYSETPOS if provided (for "on the first/last" options)
+	if (recurrenceRule.bySetPosition !== null && recurrenceRule.bySetPosition !== undefined) {
+		recurrenceValue.setComponent('BYSETPOS', [recurrenceRule.bySetPosition])
+	}
+
+	// Set end condition
+	if (recurrenceRule.until) {
+		recurrenceValue.until = DateTimeValue.fromJSDate(new Date(recurrenceRule.until), { zone: 'utc' })
+	} else if (recurrenceRule.count) {
+		recurrenceValue.count = recurrenceRule.count
+	}
+
+	// Convert RecurValue to ICAL.Recur
+	const icalRecur = recurrenceValue.toICALJs()
+
+	// Add or update the RRULE property on the vtodo
+	task.vtodo.removeAllProperties('rrule')
+	task.vtodo.updatePropertyWithValue('rrule', icalRecur)
+
+	// Update the task model
+	task._recurrenceRule = {
+		recurrenceRuleValue: recurrenceValue,
+		frequency: recurrenceRule.frequency,
+		interval: recurrenceRule.interval || 1,
+		count: recurrenceRule.count || null,
+		until: recurrenceRule.until || null,
+		byDay: recurrenceRule.byDay || [],
+		byMonth: recurrenceRule.byMonth || [],
+		byMonthDay: recurrenceRule.byMonthDay || [],
+		bySetPosition: recurrenceRule.bySetPosition || null,
+		isUnsupported: false,
+	}
+	task._hasMultipleRRules = false
+}
+
 export {
+	applyRecurrenceRuleToTask,
 	getDefaultRecurrenceRuleObject,
 	mapRecurrenceRuleValueToRecurrenceRuleObject,
 }
