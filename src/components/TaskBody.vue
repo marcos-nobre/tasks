@@ -24,12 +24,14 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 	<li v-if="showTask"
 		ref="taskItem"
 		:task-id="task.uri"
+		:data-task-key="task.key"
 		:class="{
 			'task-item--closed': task.closed,
 			'task-item--deleted': task.deleteCountdown !== null,
 			'task-item--input-visible': (filteredSubtasksShown.length || showSubtaskInput),
 			'task-item--subtasks-visible': filteredSubtasksShown.length,
-			'task-item--non-started': !overdue(task.startMoment) && task.start
+			'task-item--non-started': !overdue(task.startMoment) && task.start,
+			'task-item--selected': isTaskSelected
 		}"
 		:data-priority="[task.priority]"
 		class="task-item"
@@ -231,6 +233,7 @@ import { vOnClickOutside as ClickOutside } from '@vueuse/components'
 import { mapGetters, mapActions, mapMutations } from 'vuex'
 
 import { textToTask } from '../utils/textToTask.js'
+import { TASK_SELECTION_MIME } from '../utils/taskSelection.js'
 import CreateMultipleTasksDialog from './CreateMultipleTasksDialog.vue'
 
 export default {
@@ -262,6 +265,12 @@ export default {
 		Undo,
 	},
 	mixins: [openNewTask],
+	inject: {
+		taskDragSelection: {
+			from: 'taskDragSelection',
+			default: null,
+		},
+	},
 	props: {
 		task: {
 			type: Object,
@@ -287,6 +296,17 @@ export default {
 			searchQuery: 'searchQuery',
 			filter: 'filter',
 		}),
+
+		/**
+		 * Checks whether the task is part of the current selection.
+		 *
+		 * @return {boolean} If the task is selected
+		 */
+		isTaskSelected() {
+			return this.taskDragSelection
+				? this.taskDragSelection.isSelected(this.task.key)
+				: false
+		},
 
 		dueDateShort() {
 			if (!this.task.completed) {
@@ -544,6 +564,10 @@ export default {
 				return
 			}
 			e.dataTransfer.setData('text/uri', this.task.uri)
+			// Export the multi selection so drop targets can handle the whole group.
+			if (this.isTaskSelected && this.taskDragSelection?.getSelectionCount() > 1) {
+				e.dataTransfer.setData(TASK_SELECTION_MIME, JSON.stringify(this.taskDragSelection.getSelectedUris()))
+			}
 		},
 
 		/**
@@ -766,6 +790,15 @@ $breakpoint-mobile: 1024px;
 
 		.task-checkbox {
 			opacity: .2;
+		}
+	}
+
+	&--selected > .task-item__body {
+		background-color: var(--color-primary-element-light);
+		box-shadow: inset 3px 0 0 var(--color-primary-element);
+
+		&:hover {
+			background-color: var(--color-primary-element-light);
 		}
 	}
 

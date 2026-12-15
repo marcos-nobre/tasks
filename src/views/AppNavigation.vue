@@ -115,6 +115,8 @@ import { Sortable } from 'sortablejs-vue3'
 import { vOnClickOutside as ClickOutside } from '@vueuse/components'
 import { mapState, mapGetters, mapActions } from 'vuex'
 
+import { getDraggedTaskUris } from '../utils/taskSelection.js'
+
 export default {
 	components: {
 		ListItemCalendar,
@@ -320,9 +322,15 @@ export default {
 			if (!['starred', 'completed', 'today', 'week'].includes(collection.id)) {
 				return
 			}
-			const taskUri = e.dataTransfer.getData('text/uri')
-			if (taskUri) {
+			const taskUris = getDraggedTaskUris(e.dataTransfer)
+			taskUris.forEach(taskUri => {
 				const task = this.getTask(taskUri)
+				if (!task || task.calendar.readOnly) {
+					return
+				}
+				if (task.calendar.isSharedWithMe && task.class !== 'PUBLIC') {
+					return
+				}
 				switch (collection.id) {
 				case 'starred':
 					this.setPriority({ task, priority: 1 })
@@ -337,7 +345,7 @@ export default {
 					this.setDate({ task, day: 6 })
 					break
 				}
-			}
+			})
 		},
 		hideCollection(collection) {
 			switch (collection.show) {

@@ -29,6 +29,10 @@ const vCalendarNames = [
 
 const taskItems = vCalendarNames.map(vCalendar => new Task(loadICS(vCalendar), calendar))
 
+const createTaskItems = () => vCalendarNames.map(vCalendar => new Task(loadICS(vCalendar), calendar))
+
+const getTaskBySummary = (items, summary) => items.find(task => task.summary === summary)
+
 describe('TaskDragContainer.vue', () => {
 	'use strict'
 
@@ -133,5 +137,237 @@ describe('TaskDragContainer.vue', () => {
 		expect(sortOrder).toEqual([0, 1, 2, 3, 564345559])
 		names = wrapper.vm.sortedTasks.map(task => { return task.summary })
 		expect(names).toEqual(['Test 4', 'Test 3', 'Test 1', 'Test 2', 'Test 5'])
+	})
+
+	it('Checks that a group of tasks is reordered on manual sort.', async () => {
+		const items = createTaskItems()
+		const wrapper = shallowMount(TaskDragContainer, {
+			global: {
+				plugins: [store, router],
+			},
+			props: {
+				tasks: items,
+			},
+		})
+		// Set correct sort parameters
+		wrapper.vm.$store.commit('setSetting', { type: 'sortOrder', value: 'manual' })
+		wrapper.vm.$store.commit('setSetting', { type: 'sortDirection', value: false })
+
+		// Select the first two tasks and move the group to the end
+		const test1 = getTaskBySummary(items, 'Test 1')
+		const test2 = getTaskBySummary(items, 'Test 2')
+		wrapper.vm.selectedTaskKeys = [test1.key, test2.key]
+		wrapper.vm.adjustSortOrderForGroup(0, 3, test1.key)
+
+		// We have to trigger the sorting to update the sortedTask computed property. Only necessary in test env.
+		wrapper.vm.$store.commit('setSetting', { type: 'sortDirection', value: true })
+		wrapper.vm.$store.commit('setSetting', { type: 'sortDirection', value: false })
+
+		const names = wrapper.vm.sortedTasks.map(task => { return task.summary })
+		expect(names).toEqual(['Test 3', 'Test 4', 'Test 5', 'Test 1', 'Test 2'])
+		const sortOrder = wrapper.vm.sortedTasks.map(task => { return task.sortOrder })
+		expect(sortOrder).toEqual([6, 564345550, 564345559, 564345560, 564345561])
+	})
+
+	it('Checks that a non-contiguous group of tasks is reordered.', async () => {
+		const items = createTaskItems()
+		const wrapper = shallowMount(TaskDragContainer, {
+			global: {
+				plugins: [store, router],
+			},
+			props: {
+				tasks: items,
+			},
+		})
+		wrapper.vm.$store.commit('setSetting', { type: 'sortOrder', value: 'manual' })
+		wrapper.vm.$store.commit('setSetting', { type: 'sortDirection', value: false })
+
+		const test1 = getTaskBySummary(items, 'Test 1')
+		const test3 = getTaskBySummary(items, 'Test 3')
+		wrapper.vm.selectedTaskKeys = [test1.key, test3.key]
+		wrapper.vm.adjustSortOrderForGroup(0, 1, test1.key)
+
+		wrapper.vm.$store.commit('setSetting', { type: 'sortDirection', value: true })
+		wrapper.vm.$store.commit('setSetting', { type: 'sortDirection', value: false })
+
+		const names = wrapper.vm.sortedTasks.map(task => { return task.summary })
+		expect(names).toEqual(['Test 2', 'Test 1', 'Test 3', 'Test 4', 'Test 5'])
+		const sortOrder = wrapper.vm.sortedTasks.map(task => { return task.sortOrder })
+		expect(sortOrder).toEqual([2, 3, 4, 564345550, 564345559])
+	})
+
+	it('Checks that a group of tasks is reordered on descending manual sort.', async () => {
+		const items = createTaskItems()
+		const wrapper = shallowMount(TaskDragContainer, {
+			global: {
+				plugins: [store, router],
+			},
+			props: {
+				tasks: items,
+			},
+		})
+		wrapper.vm.$store.commit('setSetting', { type: 'sortOrder', value: 'manual' })
+		wrapper.vm.$store.commit('setSetting', { type: 'sortDirection', value: true })
+
+		const test5 = getTaskBySummary(items, 'Test 5')
+		const test4 = getTaskBySummary(items, 'Test 4')
+		wrapper.vm.selectedTaskKeys = [test5.key, test4.key]
+		wrapper.vm.adjustSortOrderForGroup(0, 4, test5.key)
+
+		wrapper.vm.$store.commit('setSetting', { type: 'sortDirection', value: false })
+		wrapper.vm.$store.commit('setSetting', { type: 'sortDirection', value: true })
+
+		const names = wrapper.vm.sortedTasks.map(task => { return task.summary })
+		expect(names).toEqual(['Test 3', 'Test 2', 'Test 1', 'Test 5', 'Test 4'])
+		const sortOrder = wrapper.vm.sortedTasks.map(task => { return task.sortOrder })
+		expect(sortOrder).toEqual([6, 3, 2, 1, 0])
+	})
+
+	it('Checks that a group is not reordered when the tasks are not sorted manually.', async () => {
+		const items = createTaskItems()
+		const wrapper = shallowMount(TaskDragContainer, {
+			global: {
+				plugins: [store, router],
+			},
+			props: {
+				tasks: items,
+			},
+		})
+		wrapper.vm.$store.commit('setSetting', { type: 'sortOrder', value: 'alphabetically' })
+		wrapper.vm.$store.commit('setSetting', { type: 'sortDirection', value: false })
+
+		const test1 = getTaskBySummary(items, 'Test 1')
+		const test2 = getTaskBySummary(items, 'Test 2')
+		wrapper.vm.selectedTaskKeys = [test1.key, test2.key]
+		wrapper.vm.adjustSortOrderForGroup(0, 3, test1.key)
+
+		const names = wrapper.vm.sortedTasks.map(task => { return task.summary })
+		expect(names).toEqual(['Test 1', 'Test 2', 'Test 3', 'Test 4', 'Test 5'])
+		const sortOrder = wrapper.vm.sortedTasks.map(task => { return task.sortOrder })
+		expect(sortOrder).toEqual([1, 2, 6, 564345550, 564345559])
+	})
+
+	it('Checks that a group of tasks dropped from another list is inserted and moved.', async () => {
+		const items = createTaskItems()
+		const groupTasks = [
+			new Task(loadICS('vcalendars/calendar2/vcalendar-vtodo1'), { id: 'calendar-1', url: 'calendar-1/tmp', displayname: 'Calendar 1' }),
+			new Task(loadICS('vcalendars/calendar2/vcalendar-vtodo2'), { id: 'calendar-1', url: 'calendar-1/tmp', displayname: 'Calendar 1' }),
+		]
+		groupTasks[0].sortOrder = 100
+		groupTasks[1].sortOrder = 200
+
+		const wrapper = shallowMount(TaskDragContainer, {
+			global: {
+				plugins: [store, router],
+			},
+			props: {
+				tasks: items,
+			},
+		})
+		wrapper.vm.$store.commit('setSetting', { type: 'sortOrder', value: 'manual' })
+		wrapper.vm.$store.commit('setSetting', { type: 'sortDirection', value: false })
+
+		const prepareMoving = vi.spyOn(wrapper.vm, 'prepareMoving').mockResolvedValue()
+		const prepareCollecting = vi.spyOn(wrapper.vm, 'prepareCollecting').mockImplementation()
+		const sourceVm = { clearSelection: vi.fn(), $forceUpdate: vi.fn() }
+		const item = {
+			dataset: { taskKey: groupTasks[0].key },
+			attributes: { 'task-id': { value: groupTasks[0].uri } },
+			parentElement: { removeChild: vi.fn() },
+		}
+		const session = {
+			active: true,
+			sourceId: 999,
+			sourceVm,
+			tasks: groupTasks,
+			draggedKey: groupTasks[0].key,
+			draggedUri: groupTasks[0].uri,
+		}
+		const event = {
+			item,
+			newIndex: 2,
+			to: { attributes: {} },
+			stopPropagation: vi.fn(),
+		}
+
+		await wrapper.vm.onAddGroup(event, session)
+
+		expect(prepareMoving).toHaveBeenCalledTimes(2)
+		expect(prepareCollecting).toHaveBeenCalledTimes(2)
+		expect(groupTasks.map(task => task.sortOrder)).toEqual([3, 4])
+		expect(tasks.actions.updateTask).toHaveBeenCalledTimes(2)
+		expect(sourceVm.clearSelection).toHaveBeenCalled()
+		expect(sourceVm.$forceUpdate).toHaveBeenCalled()
+
+		// We have to trigger the sorting to update the sortedTask computed property. Only necessary in test env.
+		wrapper.vm.$store.commit('setSetting', { type: 'sortDirection', value: true })
+		wrapper.vm.$store.commit('setSetting', { type: 'sortDirection', value: false })
+	})
+
+	it('Checks the task selection with Ctrl and Shift clicks.', async () => {
+		const items = createTaskItems()
+		const wrapper = shallowMount(TaskDragContainer, {
+			global: {
+				plugins: [store, router],
+			},
+			props: {
+				tasks: items,
+			},
+		})
+		wrapper.vm.$store.commit('setSetting', { type: 'sortOrder', value: 'manual' })
+		wrapper.vm.$store.commit('setSetting', { type: 'sortDirection', value: false })
+
+		const keys = wrapper.vm.sortedTasks.map(task => task.key)
+		keys.forEach(key => {
+			const taskItem = document.createElement('li')
+			taskItem.classList.add('task-item')
+			taskItem.dataset.taskKey = key
+			wrapper.element.appendChild(taskItem)
+		})
+
+		const dispatchClick = (index, options = {}) => {
+			const event = new MouseEvent('click', { bubbles: true, cancelable: true, ...options })
+			wrapper.element.children[index].dispatchEvent(event)
+		}
+		const dispatchMouseDown = (index, options = {}) => {
+			const event = new MouseEvent('mousedown', { bubbles: true, cancelable: true, ...options })
+			wrapper.element.children[index].dispatchEvent(event)
+			return event
+		}
+
+		// Plain click selects the task
+		dispatchClick(1)
+		expect(wrapper.vm.selectedTaskKeys).toEqual([keys[1]])
+		expect(wrapper.vm.selectionAnchorKey).toBe(keys[1])
+
+		// Shift+click selects the range from the anchor
+		dispatchClick(3, { shiftKey: true })
+		expect(wrapper.vm.selectedTaskKeys).toEqual([keys[1], keys[2], keys[3]])
+		expect(wrapper.vm.selectionAnchorKey).toBe(keys[1])
+
+		// Ctrl+click adds a task
+		const ctrlClick = new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true })
+		dispatchMouseDown(0, { ctrlKey: true })
+		wrapper.element.children[0].dispatchEvent(ctrlClick)
+		expect(wrapper.vm.selectedTaskKeys).toEqual([keys[1], keys[2], keys[3], keys[0]])
+		// A modified click does not propagate
+		expect(ctrlClick.defaultPrevented).toBe(true)
+
+		// Ctrl+Shift+click adds the range
+		dispatchClick(4, { shiftKey: true, ctrlKey: true })
+		expect(wrapper.vm.selectedTaskKeys).toEqual([keys[1], keys[2], keys[3], keys[0], keys[4]])
+
+		// Clicking outside of the list clears the selection
+		const outsideEvent = new MouseEvent('mousedown', { bubbles: true })
+		document.body.dispatchEvent(outsideEvent)
+		expect(wrapper.vm.selectedTaskKeys).toEqual([])
+
+		// Escape clears the selection
+		dispatchClick(2)
+		expect(wrapper.vm.selectedTaskKeys).toEqual([keys[2]])
+		document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+		expect(wrapper.vm.selectedTaskKeys).toEqual([])
+
+		wrapper.unmount()
 	})
 })
