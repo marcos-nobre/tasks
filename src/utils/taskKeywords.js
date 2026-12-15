@@ -31,6 +31,7 @@ const DAY_TO_JS_DAY = {
 	SA: 6,
 }
 const JS_DAY_TO_DAY = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
+const BUSINESS_DAYS = ['MO', 'TU', 'WE', 'TH', 'FR']
 
 const BOUNDARY_BEFORE = '(^|\\s)@?'
 const BOUNDARY_AFTER = '(?=$|\\s|[.,;:!?])'
@@ -77,6 +78,7 @@ const DICTIONARIES = {
 			first: ['first business day', 'first working day', 'first weekday'],
 			last: ['last business day', 'last working day', 'last weekday'],
 		},
+		allWeekdays: ['every weekday', 'every working day'],
 	},
 	pt: {
 		today: ['hoje'],
@@ -118,6 +120,11 @@ const DICTIONARIES = {
 				'no primeiro dia util do mes',
 				'no primeiro dia util',
 				'primeiro dia util do mes',
+				'todo primeiro dia de semana do mes',
+				'todo primeiro dia de semana',
+				'no primeiro dia de semana do mes',
+				'no primeiro dia de semana',
+				'primeiro dia de semana do mes',
 			],
 			last: [
 				'todo ultimo dia util do mes',
@@ -125,8 +132,19 @@ const DICTIONARIES = {
 				'no ultimo dia util do mes',
 				'no ultimo dia util',
 				'ultimo dia util do mes',
+				'todo ultimo dia de semana do mes',
+				'todo ultimo dia de semana',
+				'no ultimo dia de semana do mes',
+				'no ultimo dia de semana',
+				'ultimo dia de semana do mes',
 			],
 		},
+		allWeekdays: [
+			'todo dia util',
+			'todos os dias uteis',
+			'todo dia de semana',
+			'todos os dias de semana',
+		],
 	},
 }
 
@@ -349,6 +367,8 @@ function collectDateCandidates(normalized, dict) {
 		addPhraseCandidates(phrases, 'businessDay', { position: positionKey === 'last' ? -1 : 1 })
 	}
 
+	addPhraseCandidates(dict.allWeekdays || [], 'weekdays', { days: BUSINESS_DAYS })
+
 	const weekdayMatch = buildWeekdayMatcher(dict)(normalized)
 	if (weekdayMatch) {
 		candidates.push({ ...weekdayMatch, type: 'weekdays' })
@@ -504,8 +524,6 @@ function findNextWeekday(now, days, time) {
 	}
 	return today
 }
-
-const BUSINESS_DAYS = ['MO', 'TU', 'WE', 'TH', 'FR']
 
 /**
  * Finds the next date (from today on) which falls on a given day of the month.

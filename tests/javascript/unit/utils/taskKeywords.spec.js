@@ -231,6 +231,44 @@ describe('utils/taskKeywords - Portuguese', () => {
 		expect(result.recurrenceRule).toMatchObject({ frequency: 'WEEKLY', byDay: ['MO', 'WE', 'FR'] })
 	})
 
+	it('parses every weekday aliases without leaving text behind', () => {
+		for (const text of [
+			'X todo dia útil',
+			'X todo dia util',
+			'X todo dia de semana',
+			'X todos os dias úteis',
+			'X todos os dias de semana',
+		]) {
+			const result = parseTaskKeywords(text, { locale })
+			expect(result.summary).toBe('X')
+			expect(result.due).toBe('2019-01-01T00:00:00')
+			expect(result.recurrenceRule).toMatchObject({
+				frequency: 'WEEKLY',
+				interval: 1,
+				byDay: ['MO', 'TU', 'WE', 'TH', 'FR'],
+			})
+		}
+
+		const weekend = parseTaskKeywords('X todo dia útil', { locale, now: moment('2019-01-05T12:00:00') })
+		expect(weekend.due).toBe('2019-01-07T00:00:00')
+	})
+
+	it('parses dia de semana variants for the first and last weekday of the month', () => {
+		const first = parseTaskKeywords('X todo primeiro dia de semana', { locale })
+		expect(first.summary).toBe('X')
+		expect(first.due).toBe('2019-01-01T00:00:00')
+		expect(first.recurrenceRule).toMatchObject({
+			frequency: 'MONTHLY',
+			byDay: ['MO', 'TU', 'WE', 'TH', 'FR'],
+			bySetPosition: 1,
+		})
+
+		const last = parseTaskKeywords('X último dia de semana do mês', { locale })
+		expect(last.summary).toBe('X')
+		expect(last.due).toBe('2019-01-31T00:00:00')
+		expect(last.recurrenceRule.bySetPosition).toBe(-1)
+	})
+
 	it('parses custom intervals', () => {
 		const days = parseTaskKeywords('X a cada 3 dias', { locale })
 		expect(days.summary).toBe('X')
@@ -377,5 +415,16 @@ describe('utils/taskKeywords - English', () => {
 		})
 		expect(parseTaskKeywords('X every month on day 15', { locale }).due).toBe('2019-01-15T00:00:00')
 		expect(parseTaskKeywords('X first business day', { locale }).due).toBe('2019-01-01T00:00:00')
+	})
+
+	it('parses every weekday', () => {
+		const result = parseTaskKeywords('X every weekday', { locale })
+		expect(result.summary).toBe('X')
+		expect(result.due).toBe('2019-01-01T00:00:00')
+		expect(result.recurrenceRule).toMatchObject({
+			frequency: 'WEEKLY',
+			interval: 1,
+			byDay: ['MO', 'TU', 'WE', 'TH', 'FR'],
+		})
 	})
 })
