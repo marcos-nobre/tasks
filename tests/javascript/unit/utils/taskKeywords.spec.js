@@ -428,3 +428,91 @@ describe('utils/taskKeywords - English', () => {
 		})
 	})
 })
+
+describe('utils/taskKeywords - numeric dates', () => {
+	it('parses a day/month date in Portuguese using the current year', () => {
+		expect(parseTaskKeywords('Lavar a louça 04/12', { locale: 'pt_BR' })).toEqual({
+			summary: 'Lavar a louça',
+			due: '2019-12-04T00:00:00',
+			allDay: true,
+			recurrenceRule: null,
+			hasKeyword: true,
+		})
+	})
+
+	it('parses a day/month/year date in Portuguese', () => {
+		expect(parseTaskKeywords('Lavar a louça 04/01/2027', { locale: 'pt_BR' }).due).toBe('2027-01-04T00:00:00')
+		expect(parseTaskKeywords('Lavar a louça 4/1/2027', { locale: 'pt_BR' }).due).toBe('2027-01-04T00:00:00')
+		expect(parseTaskKeywords('Lavar a louça 04-01-2027', { locale: 'pt_BR' }).due).toBe('2027-01-04T00:00:00')
+		expect(parseTaskKeywords('Lavar a louça 04-01-2027', { locale: 'pt_BR' }).summary).toBe('Lavar a louça')
+	})
+
+	it('parses ISO dates in both languages', () => {
+		for (const locale of ['pt_BR', 'en']) {
+			expect(parseTaskKeywords('X 2027-01-04', { locale }).due).toBe('2027-01-04T00:00:00')
+			expect(parseTaskKeywords('X 2027-01-04', { locale }).summary).toBe('X')
+		}
+	})
+
+	it('parses month/day dates in English', () => {
+		expect(parseTaskKeywords('Wash dishes 12/04', { locale: 'en' }).due).toBe('2019-12-04T00:00:00')
+		expect(parseTaskKeywords('Wash dishes 12/04', { locale: 'en' }).summary).toBe('Wash dishes')
+		expect(parseTaskKeywords('Wash dishes 12/04/2027', { locale: 'en' }).due).toBe('2027-12-04T00:00:00')
+	})
+
+	it('combines numeric dates with times', () => {
+		expect(parseTaskKeywords('Reunião 04/01/2027 as 15h', { locale: 'pt_BR' })).toEqual({
+			summary: 'Reunião',
+			due: '2027-01-04T15:00:00',
+			allDay: false,
+			recurrenceRule: null,
+			hasKeyword: true,
+		})
+		expect(parseTaskKeywords('X 04/12 9h', { locale: 'pt_BR' }).due).toBe('2019-12-04T09:00:00')
+		expect(parseTaskKeywords('X 12/04/2027 at 3pm', { locale: 'en' }).due).toBe('2027-12-04T15:00:00')
+	})
+
+	it('rolls a date without year to the next year when it has passed', () => {
+		const now = moment('2026-12-15T12:34:56')
+		expect(parseTaskKeywords('X 04/12', { locale: 'pt_BR', now }).due).toBe('2027-12-04T00:00:00')
+
+		const sameDay = moment('2026-12-04T12:34:56')
+		expect(parseTaskKeywords('X 04/12', { locale: 'pt_BR', now: sameDay }).due).toBe('2026-12-04T00:00:00')
+		expect(parseTaskKeywords('X 04/12 9h', { locale: 'pt_BR', now: sameDay }).due).toBe('2027-12-04T09:00:00')
+	})
+
+	it('keeps an explicit year even if the date is in the past', () => {
+		expect(parseTaskKeywords('X 04/12/2020', { locale: 'pt_BR' }).due).toBe('2020-12-04T00:00:00')
+	})
+
+	it('handles leap days', () => {
+		expect(parseTaskKeywords('X 29/02/2024', { locale: 'pt_BR' }).due).toBe('2024-02-29T00:00:00')
+		expect(parseTaskKeywords('X 29/02', { locale: 'pt_BR' }).due).toBe('2020-02-29T00:00:00')
+		expect(parseTaskKeywords('X 29/02/2019', { locale: 'pt_BR' })).toEqual(noKeyword('X 29/02/2019'))
+	})
+
+	it('ignores invalid dates', () => {
+		for (const text of ['X 31/02/2027', 'X 04/13', 'X 00/12', 'X 12/00', 'X 04/12/27']) {
+			expect(parseTaskKeywords(text, { locale: 'pt_BR' })).toEqual(noKeyword(text))
+		}
+		expect(parseTaskKeywords('X 13/04', { locale: 'en' })).toEqual(noKeyword('X 13/04'))
+	})
+
+	it('does not match dates inside words', () => {
+		expect(parseTaskKeywords('abc04/12', { locale: 'pt_BR' })).toEqual(noKeyword('abc04/12'))
+	})
+
+	it('keeps tags and handles the earliest date expression', () => {
+		const withTag = parseTaskKeywords('Lavar #casa 04/12', { locale: 'pt_BR' })
+		expect(withTag.summary).toBe('Lavar #casa')
+		expect(withTag.due).toBe('2019-12-04T00:00:00')
+
+		const first = parseTaskKeywords('X 04/12 amanhã', { locale: 'pt_BR' })
+		expect(first.summary).toBe('X amanhã')
+		expect(first.due).toBe('2019-12-04T00:00:00')
+
+		const second = parseTaskKeywords('X amanhã 04/12', { locale: 'pt_BR' })
+		expect(second.summary).toBe('X 04/12')
+		expect(second.due).toBe('2019-01-02T00:00:00')
+	})
+})

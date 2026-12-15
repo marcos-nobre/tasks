@@ -199,4 +199,27 @@ describe('store/tasks - createTask keywords', () => {
 		expect(task2.recurrenceRule.bySetPosition).toBe(1)
 		expect(calendar2.dav.createVObject.mock.calls[0][0]).toContain('BYSETPOS=1')
 	})
+
+	it('creates tasks with numeric due dates', async () => {
+		const calendar = createCalendar()
+		const context = createContext()
+		await actions.createTask(context, { summary: 'Lavar a louça 04/12', calendar })
+
+		const [task] = createdTasks(context)
+		expect(task.summary).toBe('Lavar a louça')
+		expect(task.dueMoment.format('YYYY-MM-DDTHH:mm:ss')).toBe('2019-12-04T00:00:00')
+		expect(task.allDay).toBe(true)
+		expect(calendar.dav.createVObject.mock.calls[0][0]).toContain('DUE;VALUE=DATE:20191204')
+
+		const calendar2 = createCalendar()
+		const context2 = createContext()
+		await actions.createTask(context2, { summary: 'Reunião 04/01/2027 15h', calendar: calendar2 })
+
+		const [task2] = createdTasks(context2)
+		expect(task2.summary).toBe('Reunião')
+		expect(task2.dueMoment.format('YYYY-MM-DDTHH:mm:ss')).toBe('2027-01-04T15:00:00')
+		expect(task2.allDay).toBe(false)
+		const expectedUtc = moment('2027-01-04T15:00:00').utc().format('YYYYMMDDTHHmmss')
+		expect(calendar2.dav.createVObject.mock.calls[0][0]).toContain(`DUE:${expectedUtc}Z`)
+	})
 })

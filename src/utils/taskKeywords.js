@@ -79,6 +79,7 @@ const DICTIONARIES = {
 			last: ['last business day', 'last working day', 'last weekday'],
 		},
 		allWeekdays: ['every weekday', 'every working day'],
+		dateOrder: 'MDY',
 	},
 	pt: {
 		today: ['hoje'],
@@ -145,6 +146,7 @@ const DICTIONARIES = {
 			'todo dia de semana',
 			'todos os dias de semana',
 		],
+		dateOrder: 'DMY',
 	},
 }
 
@@ -336,13 +338,126 @@ function findIntervalMatch(normalized, dict) {
 }
 
 /**
+ * Builds a moment for the given year, month and day, but only if it is a real date.
+ *
+ * @param {number} year The full year
+ * @param {number} month The month (1-12)
+ * @param {number} day The day of the month
+ * @return {moment.Moment|null}
+ */
+function buildDateMoment(year, month, day) {
+	if (month < 1 || month > 12 || day < 1 || day > 31) {
+		return null
+	}
+	const date = moment({ year, month: month - 1, day })
+	if (date.year() !== year || date.month() !== month - 1 || date.date() !== day) {
+		return null
+	}
+	return date
+}
+
+/**
+ * Resolves a date without an explicit year, rolling to the next valid year when the
+ * date has already passed.
+ *
+ * @param {moment.Moment} today Start of the current day
+ * @param {number} month The month (1-12)
+ * @param {number} day The day of the month
+ * @param {{hour: number, minute: number}|null} time Optional time
+ * @param {moment.Moment} now The current moment
+ * @return {moment.Moment|null}
+ */
+function resolveDateWithoutYear(today, month, day, time, now) {
+	for (let year = today.year(); year <= today.year() + 8; year++) {
+		const date = buildDateMoment(year, month, day)
+		if (!date) {
+			continue
+		}
+		if (date.isBefore(today)) {
+			continue
+		}
+		if (time && !withTime(date, time).isAfter(now)) {
+			continue
+		}
+		return date
+	}
+	return null
+}
+
+/**
+ * Finds a numeric date expression, e.g. `04/12`, `04/12/2027`, `12/04` (en) or `2027-01-04`.
+ *
+ * @param {string} normalized The normalized summary
+ * @param {object} dict The keyword dictionary
+ * @param {moment.Moment} now The current moment
+ * @return {{start: number, end: number, year: number|null, month: number, day: number}|null}
+ */
+function findNumericDateMatch(normalized, dict, now) {
+	const candidates = []
+
+	// ISO 8601 date, accepted in all languages: YYYY-MM-DD
+	const isoRegex = new RegExp(`${BOUNDARY_BEFORE}(\\d{4})-(\\d{1,2})-(\\d{1,2})${BOUNDARY_AFTER}`)
+	const isoMatch = isoRegex.exec(normalized)
+	if (isoMatch) {
+		const year = parseInt(isoMatch[2], 10)
+		const month = parseInt(isoMatch[3], 10)
+		const day = parseInt(isoMatch[4], 10)
+		if (buildDateMoment(year, month, day)) {
+			candidates.push({
+				start: isoMatch.index + isoMatch[1].length,
+				end: isoMatch.index + isoMatch[0].length,
+				year,
+				month,
+				day,
+			})
+		}
+	}
+
+	// Locale date with optional year, using the same separator and order per language
+	const localRegex = new RegExp(`${BOUNDARY_BEFORE}(\\d{1,2})([\\/-])(\\d{1,2})(?:\\3(\\d{4}))?${BOUNDARY_AFTER}`)
+	const localMatch = localRegex.exec(normalized)
+	if (localMatch) {
+		const first = parseInt(localMatch[2], 10)
+		const second = parseInt(localMatch[4], 10)
+		const year = localMatch[5] ? parseInt(localMatch[5], 10) : null
+		const dateOrder = dict.dateOrder || 'DMY'
+		const day = dateOrder === 'MDY' ? second : first
+		const month = dateOrder === 'MDY' ? first : second
+
+		let valid = false
+		if (year !== null) {
+			valid = buildDateMoment(year, month, day) !== null
+		} else {
+			for (let candidateYear = now.year(); candidateYear <= now.year() + 8; candidateYear++) {
+				if (buildDateMoment(candidateYear, month, day)) {
+					valid = true
+					break
+				}
+			}
+		}
+		if (valid) {
+			candidates.push({
+				start: localMatch.index + localMatch[1].length,
+				end: localMatch.index + localMatch[0].length,
+				year,
+				month,
+				day,
+			})
+		}
+	}
+
+	return pickEarliest(candidates)
+}
+
+/**
  * Collects all date/recurrence keyword candidates found in the text.
  *
  * @param {string} normalized The normalized summary
  * @param {object} dict The keyword dictionary
+ * @param {moment.Moment} now The current moment
  * @return {object[]} List of candidates with `start`, `end` and `type`
  */
-function collectDateCandidates(normalized, dict) {
+function collectDateCandidates(normalized, dict, now) {
 	const candidates = []
 	const addPhraseCandidates = (phrases, type, extra = {}) => {
 		for (const phrase of phrases) {
@@ -382,6 +497,11 @@ function collectDateCandidates(normalized, dict) {
 	const intervalMatch = findIntervalMatch(normalized, dict)
 	if (intervalMatch) {
 		candidates.push({ ...intervalMatch, type: 'interval' })
+	}
+
+	const numericDateMatch = findNumericDateMatch(normalized, dict, now)
+	if (numericDateMatch) {
+		candidates.push({ ...numericDateMatch, type: 'explicitDate' })
 	}
 
 	return candidates
@@ -654,8 +774,10 @@ function removeSpans(input, map, spans) {
 export function parseTaskKeywords(summary, { now = moment(), locale = 'en' } = {}) {
 	const dict = DICTIONARIES[resolveLocale(locale)]
 	const { normalized, map } = normalizeWithMap(summary)
+	const base = moment(now)
+	const today = base.clone().startOf('day')
 
-	const dateCandidate = pickEarliest(collectDateCandidates(normalized, dict))
+	const dateCandidate = pickEarliest(collectDateCandidates(normalized, dict, base))
 	const embeddedTime = dateCandidate?.hour !== undefined
 		? { hour: dateCandidate.hour, minute: dateCandidate.minute }
 		: null
@@ -673,8 +795,6 @@ export function parseTaskKeywords(summary, { now = moment(), locale = 'en' } = {
 		}
 	}
 
-	const base = moment(now)
-	const today = base.clone().startOf('day')
 	const time = embeddedTime || (timeCandidate ? { hour: timeCandidate.hour, minute: timeCandidate.minute } : null)
 
 	let date = today.clone()
@@ -687,6 +807,13 @@ export function parseTaskKeywords(summary, { now = moment(), locale = 'en' } = {
 			break
 		case 'tomorrow':
 			date = today.clone().add(1, 'day')
+			break
+		case 'explicitDate':
+			if (dateCandidate.year !== null) {
+				date = buildDateMoment(dateCandidate.year, dateCandidate.month, dateCandidate.day) || today.clone()
+			} else {
+				date = resolveDateWithoutYear(today, dateCandidate.month, dateCandidate.day, time, base) || today.clone()
+			}
 			break
 		case 'daily':
 		case 'dailyTime':
