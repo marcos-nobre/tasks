@@ -782,6 +782,21 @@ $breakpoint-mobile: 1024px;
 	&--drag-hidden {
 		opacity: 0;
 		pointer-events: none;
+
+		// The dragged item stays in the list as a placeholder marking the drop position.
+		&.sortable-ghost {
+			opacity: 1;
+			transition: none;
+			background-color: var(--color-primary-element-light);
+			outline: 2px dashed var(--color-primary-element);
+			outline-offset: -2px;
+			border-radius: var(--border-radius-large);
+
+			> .task-item__body,
+			> .task-item__subtasks {
+				visibility: hidden;
+			}
+		}
 	}
 
 	&--closed .task-item__body .task-body__info {
