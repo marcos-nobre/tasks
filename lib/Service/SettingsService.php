@@ -70,6 +70,11 @@ class SettingsService {
 		$sortDirection = (bool)$this->config->getUserValue($this->userId, $this->appName, 'various_sortDirection', false);
 		$allDay = (bool)$this->config->getUserValue($this->userId, $this->appName, 'various_allDay', false);
 		$initialRoute = (string)$this->config->getUserValue($this->userId, $this->appName, 'various_initialRoute', '/collections/all');
+		$energyEnabled = $this->config->getUserValue($this->userId, $this->appName, 'various_energyEnabled', '0') === '1';
+		$dailyEnergy = (int)$this->config->getUserValue($this->userId, $this->appName, 'various_dailyEnergy', 25);
+		if ($dailyEnergy < 1) {
+			$dailyEnergy = 25;
+		}
 
 		$calendarEnabled = $this->appManager->isEnabledForUser('calendar');
 		$defaultInitialView = $this->config->getAppValue('calendar', 'currentView', 'dayGridMonth');
@@ -84,6 +89,8 @@ class SettingsService {
 			'sortDirection' => $sortDirection,
 			'allDay' => $allDay,
 			'initialRoute' => $initialRoute,
+			'energyEnabled' => $energyEnabled,
+			'dailyEnergy' => $dailyEnergy,
 			'calendarEnabled' => $calendarEnabled,
 			'showTasks' => $showTasks,
 			'calendarView' => $calendarView

@@ -20,6 +20,7 @@ import Task from '../../../../src/models/task.js'
 import tasksModule from '../../../../src/store/tasks.js'
 import { loadICS } from '../../../assets/loadAsset.js'
 
+import { subscribe, unsubscribe } from '@nextcloud/event-bus'
 import moment from '@nextcloud/moment'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -223,6 +224,206 @@ describe('store/tasks - createTask keywords', () => {
 		expect(task2.allDay).toBe(false)
 		const expectedUtc = moment('2027-01-04T15:00:00').utc().format('YYYYMMDDTHHmmss')
 		expect(calendar2.dav.createVObject.mock.calls[0][0]).toContain(`DUE:${expectedUtc}Z`)
+	})
+})
+
+const createFakeTask = (overrides = {}) => ({
+	key: overrides.key || 'task',
+	summary: overrides.summary || 'Task',
+	closed: false,
+	completed: false,
+	completedDateMoment: moment.invalid(),
+	startMoment: moment.invalid(),
+	dueMoment: moment.invalid(),
+	energy: 0,
+	energyTime: 0,
+	energyComplexity: 0,
+	calendar: { readOnly: false, isSharedWithMe: false },
+	class: 'PUBLIC',
+	...overrides,
+})
+
+describe('store/tasks - energy getters', () => {
+	// The test clock is fixed at 2019-01-01T12:34:56
+	const today = moment()
+
+	it('sums energy (average ratings) of tasks completed today', () => {
+		const tasks = [
+			createFakeTask({ key: '1', completed: true, closed: true, completedDateMoment: moment(today), energy: 2.5 }),
+			createFakeTask({ key: '2', completed: true, closed: true, completedDateMoment: moment(today).subtract(1, 'day'), energy: 4 }),
+			createFakeTask({ key: '3', completed: true, closed: true, completedDateMoment: moment(today), energy: 0 }),
+			createFakeTask({ key: '4' }),
+		]
+		const getters = { getAllTasks: tasks }
+		const energyTodayTasks = tasksModule.getters.energyTodayTasks({}, getters)
+		expect(energyTodayTasks.map(task => task.key)).toEqual(['1'])
+		expect(tasksModule.getters.energyToday({}, { energyTodayTasks })).toBe(2.5)
+	})
+
+	it('sums energy of open tasks scheduled for today or overdue', () => {
+		const tasks = [
+			createFakeTask({ key: 'today', dueMoment: moment(today), energy: 1.5 }),
+			createFakeTask({ key: 'overdue', startMoment: moment(today).subtract(5, 'days'), energy: 4 }),
+			createFakeTask({ key: 'tomorrow', dueMoment: moment(today).add(1, 'day'), energy: 3 }),
+			createFakeTask({ key: 'closed', closed: true, dueMoment: moment(today), energy: 3 }),
+			createFakeTask({ key: 'unrated', dueMoment: moment(today), energy: 0 }),
+			createFakeTask({ key: 'nodate', energy: 2 }),
+		]
+		const getters = { getAllTasks: tasks }
+		const energyPlannedTodayTasks = tasksModule.getters.energyPlannedTodayTasks({}, getters)
+		expect(energyPlannedTodayTasks.map(task => task.key)).toEqual(['today', 'overdue'])
+		expect(tasksModule.getters.energyPlannedToday({}, { energyPlannedTodayTasks })).toBe(5.5)
+	})
+
+	it('does not count a task completed today in the forecast', () => {
+		const completedToday = createFakeTask({
+			key: 'done',
+			completed: true,
+			closed: true,
+			completedDateMoment: moment(today),
+			dueMoment: moment(today),
+			energy: 3,
+		})
+		const getters = { getAllTasks: [completedToday] }
+		const energyTodayTasks = tasksModule.getters.energyTodayTasks({}, getters)
+		const energyPlannedTodayTasks = tasksModule.getters.energyPlannedTodayTasks({}, getters)
+		expect(energyTodayTasks).toHaveLength(1)
+		expect(energyPlannedTodayTasks).toHaveLength(0)
+	})
+})
+
+describe('store/tasks - setEnergy action', () => {
+	const energyICS = `BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nextcloud Tasks
+BEGIN:VTODO
+UID:energy-action-task
+SUMMARY:Energy action
+END:VTODO
+END:VCALENDAR`
+
+	it('commits and updates the task', async () => {
+		const Task = (await import('../../../../src/models/task.js')).default
+		const task = new Task(energyICS, { readOnly: false, isSharedWithMe: false })
+		const context = createContext()
+		context.commit = vi.fn((type, payload) => {
+			if (type === 'setEnergy') {
+				tasksModule.mutations.setEnergy({}, payload)
+			}
+		})
+
+		await actions.setEnergy(context, { task, time: 4, complexity: 2 })
+
+		expect(task.energyTime).toBe(4)
+		expect(task.energyComplexity).toBe(2)
+		expect(task.energy).toBe(3)
+		expect(context.dispatch).toHaveBeenCalledWith('updateTask', task)
+		expect(context.dispatch).toHaveBeenCalledWith('checkEnergyLimit', task)
+	})
+
+	it('ignores read-only tasks', async () => {
+		const Task = (await import('../../../../src/models/task.js')).default
+		const task = new Task(energyICS, { readOnly: true, isSharedWithMe: false })
+		const context = createContext()
+
+		await actions.setEnergy(context, { task, time: 3, complexity: 2 })
+
+		expect(task.energyTime).toBe(0)
+		expect(context.dispatch).not.toHaveBeenCalled()
+	})
+
+	it('does nothing when the values do not change', async () => {
+		const Task = (await import('../../../../src/models/task.js')).default
+		const task = new Task(energyICS, { readOnly: false, isSharedWithMe: false })
+		const context = createContext()
+
+		await actions.setEnergy(context, { task, time: 0, complexity: 0 })
+
+		expect(context.commit).not.toHaveBeenCalled()
+		expect(context.dispatch).not.toHaveBeenCalled()
+	})
+})
+
+describe('store/tasks - energy keyword on createTask', () => {
+	it('sets energy ratings from !duration/complexity', async () => {
+		const calendar = createCalendar()
+		const context = createContext()
+
+		await actions.createTask(context, { summary: 'Lavar !2/4', calendar })
+
+		const [task] = createdTasks(context)
+		expect(task.summary).toBe('Lavar')
+		expect(task.energyTime).toBe(2)
+		expect(task.energyComplexity).toBe(4)
+		expect(task.energy).toBe(3)
+		expect(task.due).toBe(null)
+		expect(context.dispatch).toHaveBeenCalledWith('checkEnergyLimit', task)
+	})
+
+	it('combines energy and due date keywords', async () => {
+		const calendar = createCalendar()
+		const context = createContext()
+
+		await actions.createTask(context, { summary: 'Lavar @hoje !4/2', calendar })
+
+		const [task] = createdTasks(context)
+		expect(task.summary).toBe('Lavar')
+		expect(task.energyTime).toBe(4)
+		expect(task.energyComplexity).toBe(2)
+		expect(task.energy).toBe(3)
+		expect(task.dueMoment.format('YYYY-MM-DDTHH:mm:ss')).toBe('2019-01-01T00:00:00')
+		expect(task.allDay).toBe(true)
+	})
+})
+
+describe('store/tasks - checkEnergyLimit action', () => {
+	const createLimitContext = ({ energyEnabled = true, dailyEnergy = 25, task, today = 0, planned = 0 } = {}) => ({
+		rootState: { settings: { settings: { energyEnabled, dailyEnergy } } },
+		getters: {
+			energyTodayTasks: today ? [task] : [],
+			energyPlannedTodayTasks: planned ? [task] : [],
+			energyToday: today,
+			energyPlannedToday: planned,
+		},
+	})
+
+	const collectEvents = async (run) => {
+		const events = []
+		const handler = (payload) => events.push(payload)
+		subscribe('tasks:energy:limit-exceeded', handler)
+		try {
+			await run()
+		} finally {
+			unsubscribe('tasks:energy:limit-exceeded', handler)
+		}
+		return events
+	}
+
+	const task = { key: 'task' }
+
+	it('emits an event when the task counts for today and the total exceeds the limit', async () => {
+		const context = createLimitContext({ task, planned: 26 })
+		const events = await collectEvents(() => actions.checkEnergyLimit(context, task))
+		expect(events).toEqual([{ total: 26, limit: 25 }])
+	})
+
+	it('does not emit when energy management is disabled', async () => {
+		const context = createLimitContext({ task, planned: 26, energyEnabled: false })
+		const events = await collectEvents(() => actions.checkEnergyLimit(context, task))
+		expect(events).toEqual([])
+	})
+
+	it('does not emit when the total is within the limit', async () => {
+		const context = createLimitContext({ task, today: 12.5, planned: 12.5 })
+		const events = await collectEvents(() => actions.checkEnergyLimit(context, task))
+		expect(events).toEqual([])
+	})
+
+	it('does not emit when the task does not count for today', async () => {
+		const otherTask = { key: 'other' }
+		const context = createLimitContext({ task: otherTask, planned: 26 })
+		const events = await collectEvents(() => actions.checkEnergyLimit(context, task))
+		expect(events).toEqual([])
 	})
 })
 
