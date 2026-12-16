@@ -28,11 +28,13 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 		</NcAppContent>
 
 		<RouterView name="AppSidebar" />
+		<EnergyLimitModal />
 	</NcContent>
 </template>
 
 <script>
 import AppNavigation from './views/AppNavigation.vue'
+import EnergyLimitModal from './components/EnergyLimitModal.vue'
 import client from './services/cdav.js'
 
 import { emit, subscribe, unsubscribe } from '@nextcloud/event-bus'
@@ -47,6 +49,7 @@ export default {
 	name: 'App',
 	components: {
 		AppNavigation,
+		EnergyLimitModal,
 		NcAppContent,
 		NcContent,
 	},

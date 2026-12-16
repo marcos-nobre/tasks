@@ -221,6 +221,39 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 						<Percent :size="20" />
 					</template>
 				</SliderItem>
+				<div v-if="energyEnabled" class="energy-level">
+					<h4 class="energy-level__title">
+						{{ t('tasks', 'Effort level') }}
+					</h4>
+					<EnergySliderItem v-show="!readOnly || task.energyTime > 0"
+						:value="task.energyTime"
+						:property-string="energyDurationString"
+						:read-only="readOnly"
+						:color="task.energyTime > 0 ? '#4271a6' : null"
+						:task="task"
+						:label="t('tasks', 'Duration')"
+						@set-value="({task, value}) => setEnergy({ task, time: value })">
+						<template #icon>
+							<ClockOutline :size="20" />
+						</template>
+					</EnergySliderItem>
+					<EnergySliderItem v-show="!readOnly || task.energyComplexity > 0"
+						:value="task.energyComplexity"
+						:property-string="energyComplexityString"
+						:read-only="readOnly"
+						:color="task.energyComplexity > 0 ? '#4271a6' : null"
+						:task="task"
+						:label="t('tasks', 'Complexity')"
+						@set-value="({task, value}) => setEnergy({ task, complexity: value })">
+						<template #icon>
+							<PuzzleOutline :size="20" />
+						</template>
+					</EnergySliderItem>
+					<div class="energy-level__summary">
+						<span class="energy-level__total">{{ taskEnergyString }}</span>
+						<span v-if="energyWarning" class="energy-level__warning">{{ energyWarning }}</span>
+					</div>
+				</div>
 				<TextItem v-show="!readOnly || task.location"
 					:value="task.location"
 					:property-string="task.location || t('tasks', 'Set a location')"
@@ -294,6 +327,7 @@ import AlarmList from '../components/AppSidebar/Alarm/AlarmList.vue'
 import CheckboxItem from '../components/AppSidebar/CheckboxItem.vue'
 import DateTimePickerItem from '../components/AppSidebar/DateTimePickerItem.vue'
 import CalendarPickerItem from '../components/AppSidebar/CalendarPickerItem.vue'
+import EnergySliderItem from '../components/AppSidebar/EnergySliderItem.vue'
 import MultiselectItem from '../components/AppSidebar/MultiselectItem.vue'
 import RecurrenceItem from '../components/AppSidebar/RecurrenceItem.vue'
 import SliderItem from '../components/AppSidebar/SliderItem.vue'
@@ -304,6 +338,7 @@ import TaskCheckbox from '../components/TaskCheckbox.vue'
 import { mapICALAlarmsToAlarmObjects } from '../models/alarm.js'
 import Task from '../models/task.js'
 import { startDateString, dueDateString } from '../utils/dateStrings.js'
+import { formatEnergy } from '../utils/energy.js'
 
 import { subscribe, unsubscribe } from '@nextcloud/event-bus'
 import { translate as t, translatePlural as n } from '@nextcloud/l10n'
@@ -321,7 +356,9 @@ import Calendar from 'vue-material-design-icons/Calendar.vue'
 import CalendarCheck from 'vue-material-design-icons/CalendarCheck.vue'
 import CalendarEnd from 'vue-material-design-icons/CalendarEnd.vue'
 import CalendarStart from 'vue-material-design-icons/CalendarStart.vue'
+import ClockOutline from 'vue-material-design-icons/ClockOutline.vue'
 import ContentDuplicate from 'vue-material-design-icons/ContentDuplicate.vue'
+import PuzzleOutline from 'vue-material-design-icons/PuzzleOutline.vue'
 import Delete from 'vue-material-design-icons/TrashCanOutline.vue'
 import Download from 'vue-material-design-icons/TrayArrowDown.vue'
 import InformationOutline from 'vue-material-design-icons/InformationOutline.vue'
@@ -355,9 +392,12 @@ export default {
 		CalendarEnd,
 		CalendarStart,
 		CalendarCheck,
+		ClockOutline,
 		ContentDuplicate,
 		Delete,
 		Download,
+		EnergySliderItem,
+		PuzzleOutline,
 		InformationOutline,
 		Magnify,
 		MapMarker,
@@ -706,6 +746,40 @@ export default {
 		completeString() {
 			return t('tasks', '{percent} % completed', { percent: this.task.complete })
 		},
+		energyDurationString() {
+			if (this.task.energyTime > 0) {
+				return t('tasks', 'Duration: {value}/5', { value: this.task.energyTime })
+			}
+			return t('tasks', 'Duration: not rated')
+		},
+		energyComplexityString() {
+			if (this.task.energyComplexity > 0) {
+				return t('tasks', 'Complexity: {value}/5', { value: this.task.energyComplexity })
+			}
+			return t('tasks', 'Complexity: not rated')
+		},
+		taskEnergyString() {
+			if (this.task.energy > 0) {
+				return t('tasks', 'Energy: {energy}', { energy: formatEnergy(this.task.energy) })
+			}
+			return t('tasks', 'Rate duration and complexity to calculate the energy')
+		},
+		energyWarning() {
+			if (!this.energyEnabled || !this.task) {
+				return ''
+			}
+			const included = this.energyTodayTasks.includes(this.task)
+				|| this.energyPlannedTodayTasks.includes(this.task)
+			const extra = (!this.task.closed && !included) ? this.task.energy : 0
+			const total = this.energyToday + this.energyPlannedToday + extra
+			if (total <= this.dailyEnergy) {
+				return ''
+			}
+			return t('tasks', 'Today\'s energy limit exceeded: {total}/{limit} points planned or consumed', {
+				total: formatEnergy(total),
+				limit: formatEnergy(this.dailyEnergy),
+			})
+		},
 		targetCalendars() {
 			let calendars = this.writableCalendars
 			// Tasks with an access class other than PUBLIC cannot be moved
@@ -723,6 +797,12 @@ export default {
 			tags: 'tags',
 			showTaskInCalendar: 'showTaskInCalendar',
 			calendarView: 'calendarView',
+			energyEnabled: 'energyEnabled',
+			dailyEnergy: 'dailyEnergy',
+			energyToday: 'energyToday',
+			energyTodayTasks: 'energyTodayTasks',
+			energyPlannedToday: 'energyPlannedToday',
+			energyPlannedTodayTasks: 'energyPlannedTodayTasks',
 		}),
 	},
 
@@ -757,6 +837,7 @@ export default {
 			'setSummary',
 			'setNote',
 			'setPriority',
+			'setEnergy',
 			'setLocation',
 			'setUrl',
 			'setPercentComplete',
@@ -1013,6 +1094,31 @@ export default {
 				}
 			}
 		}
+	}
+}
+
+.energy-level {
+	border-bottom: 1px solid var(--color-border);
+
+	&__title {
+		margin: 0;
+		padding: 8px 12px 4px;
+		font-weight: bold;
+		color: var(--color-text-lighter);
+	}
+
+	&__summary {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		padding: 6px 12px;
+		color: var(--color-text-lighter);
+		font-size: 0.9em;
+	}
+
+	&__warning {
+		color: var(--color-error);
+		font-weight: bold;
 	}
 }
 </style>

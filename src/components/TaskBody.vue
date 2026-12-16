@@ -79,6 +79,12 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 				<CalendarClock v-if="!overdue(task.startMoment) && task.start" :size="20" :title="startDateString(task)" />
 				<Repeat v-if="task.isRecurring" :size="20" :title="t('tasks', 'Task is recurring')" />
 				<Pin v-if="task.pinned" :size="20" :title="t('tasks', 'Task is pinned')" />
+				<span v-if="energyEnabled && task.energy > 0"
+					class="energy-score"
+					:title="energyScoreTitle">
+					<LightningBolt :size="20" />
+					<span class="energy-score__value">{{ formattedTaskEnergy }}</span>
+				</span>
 				<TextBoxOutline v-if="task.note!=''"
 					:size="20"
 					:title="t('tasks', 'Task has a note')"
@@ -220,6 +226,7 @@ import Bell from 'vue-material-design-icons/BellOutline.vue'
 import ContentDuplicate from 'vue-material-design-icons/ContentDuplicate.vue'
 import Delete from 'vue-material-design-icons/TrashCanOutline.vue'
 import Eye from 'vue-material-design-icons/EyeOutline.vue'
+import LightningBolt from 'vue-material-design-icons/LightningBoltOutline.vue'
 import Pin from 'vue-material-design-icons/PinOutline.vue'
 import Plus from 'vue-material-design-icons/Plus.vue'
 import TextBoxOutline from 'vue-material-design-icons/TextBoxOutline.vue'
@@ -232,6 +239,7 @@ import Undo from 'vue-material-design-icons/Undo.vue'
 import { vOnClickOutside as ClickOutside } from '@vueuse/components'
 import { mapGetters, mapActions, mapMutations } from 'vuex'
 
+import { formatEnergy } from '../utils/energy.js'
 import { textToTask } from '../utils/textToTask.js'
 import { TASK_SELECTION_MIME } from '../utils/taskSelection.js'
 import CreateMultipleTasksDialog from './CreateMultipleTasksDialog.vue'
@@ -255,6 +263,7 @@ export default {
 		ContentDuplicate,
 		Delete,
 		Eye,
+		LightningBolt,
 		Pin,
 		Plus,
 		TextBoxOutline,
@@ -295,7 +304,30 @@ export default {
 		...mapGetters({
 			searchQuery: 'searchQuery',
 			filter: 'filter',
+			energyEnabled: 'energyEnabled',
 		}),
+
+		/**
+		 * Returns the formatted energy of the task
+		 *
+		 * @return {string} The formatted energy
+		 */
+		formattedTaskEnergy() {
+			return formatEnergy(this.task.energy)
+		},
+
+		/**
+		 * Tooltip describing the energy rating of the task
+		 *
+		 * @return {string} The tooltip text
+		 */
+		energyScoreTitle() {
+			return t('tasks', 'Effort {energy} (duration {duration}/5, complexity {complexity}/5)', {
+				energy: formatEnergy(this.task.energy),
+				duration: this.task.energyTime,
+				complexity: this.task.energyComplexity,
+			})
+		},
 
 		/**
 		 * Checks whether the task is part of the current selection.
@@ -1108,6 +1140,17 @@ $breakpoint-mobile: 1024px;
 		@media only screen and (max-width: $breakpoint-mobile) {
 			margin-left: calc(0.5 * var(--default-clickable-area));
 		}
+	}
+}
+
+.energy-score {
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+	color: var(--color-primary-element);
+
+	&__value {
+		font-variant-numeric: tabular-nums;
 	}
 }
 </style>

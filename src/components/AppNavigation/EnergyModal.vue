@@ -1,0 +1,205 @@
+<!--
+Nextcloud - Tasks
+
+This library is free software; you can redistribute it and/or
+modify it under the terms of the GNU AFFERO GENERAL PUBLIC LICENSE
+License as published by the Free Software Foundation; either
+version 3 of the License, or any later version.
+
+This library is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU AFFERO GENERAL PUBLIC LICENSE for more details.
+
+You should have received a copy of the GNU Affero General Public
+License along with this library. If not, see <http://www.gnu.org/licenses/>.
+
+-->
+
+<template>
+	<NcModal size="normal"
+		:name="t('tasks', 'Energy management')"
+		@close="$emit('close')">
+		<div class="energy-modal">
+			<h2>{{ t('tasks', 'Energy today') }}</h2>
+			<div class="energy-modal__summary">
+				<div class="summary__item">
+					<span class="summary__label">{{ t('tasks', 'Consumed') }}</span>
+					<strong>{{ t('tasks', '{used}/{limit}', { used: formattedEnergyToday, limit: formattedDailyEnergy }) }}</strong>
+				</div>
+				<div class="summary__item">
+					<span class="summary__label">{{ t('tasks', 'Planned') }}</span>
+					<strong>{{ t('tasks', '{planned}/{limit}', { planned: formattedEnergyPlannedToday, limit: formattedDailyEnergy }) }}</strong>
+				</div>
+			</div>
+			<p v-if="overLimit" class="energy-modal__warning">
+				{{ t('tasks', 'Today\'s energy limit exceeded') }}
+			</p>
+
+			<h3>{{ t('tasks', 'Completed today') }}</h3>
+			<ul v-if="energyTodayTasks.length" class="energy-modal__list">
+				<li v-for="task in energyTodayTasks" :key="task.key" class="energy-modal__task">
+					<span class="task__summary">{{ task.summary }}</span>
+					<span class="task__score">{{ taskScore(task) }}</span>
+				</li>
+			</ul>
+			<p v-else class="energy-modal__empty">
+				{{ t('tasks', 'No tasks completed today') }}
+			</p>
+
+			<h3>{{ t('tasks', 'Scheduled for today') }}</h3>
+			<ul v-if="energyPlannedTodayTasks.length" class="energy-modal__list">
+				<li v-for="task in energyPlannedTodayTasks" :key="task.key" class="energy-modal__task">
+					<span class="task__summary">{{ task.summary }}</span>
+					<span class="task__score">{{ taskScore(task) }}</span>
+				</li>
+			</ul>
+			<p v-else class="energy-modal__empty">
+				{{ t('tasks', 'No tasks scheduled for today') }}
+			</p>
+
+			<h3>{{ t('tasks', 'Daily energy') }}</h3>
+			<form class="energy-modal__form" @submit.prevent="saveDailyEnergy">
+				<NcTextField v-model="newDailyEnergy"
+					type="number"
+					:label="t('tasks', 'Daily energy points')"
+					:placeholder="t('tasks', 'Daily energy points')" />
+				<NcButton type="submit" variant="primary">
+					{{ t('tasks', 'Save') }}
+				</NcButton>
+			</form>
+		</div>
+	</NcModal>
+</template>
+
+<script>
+import { translate as t } from '@nextcloud/l10n'
+import NcButton from '@nextcloud/vue/components/NcButton'
+import NcModal from '@nextcloud/vue/components/NcModal'
+import NcTextField from '@nextcloud/vue/components/NcTextField'
+
+import { formatEnergy } from '../../utils/energy.js'
+
+import { mapGetters, mapActions } from 'vuex'
+
+export default {
+	name: 'EnergyModal',
+	components: {
+		NcButton,
+		NcModal,
+		NcTextField,
+	},
+	emits: ['close'],
+	data() {
+		return {
+			newDailyEnergy: '',
+		}
+	},
+	computed: {
+		...mapGetters([
+			'energyTodayTasks',
+			'energyToday',
+			'energyPlannedTodayTasks',
+			'energyPlannedToday',
+			'dailyEnergy',
+		]),
+		formattedEnergyToday() {
+			return formatEnergy(this.energyToday)
+		},
+		formattedEnergyPlannedToday() {
+			return formatEnergy(this.energyPlannedToday)
+		},
+		formattedDailyEnergy() {
+			return formatEnergy(this.dailyEnergy)
+		},
+		overLimit() {
+			return this.energyToday > this.dailyEnergy || this.energyPlannedToday > this.dailyEnergy
+		},
+	},
+	created() {
+		this.newDailyEnergy = String(this.dailyEnergy)
+	},
+	methods: {
+		t,
+
+		...mapActions([
+			'setSetting',
+		]),
+
+		taskScore(task) {
+			return t('tasks', 'Duration {duration}/5, complexity {complexity}/5, total {energy}', {
+				duration: task.energyTime,
+				complexity: task.energyComplexity,
+				energy: formatEnergy(task.energy),
+			})
+		},
+
+		saveDailyEnergy() {
+			const dailyEnergy = Math.max(1, parseInt(this.newDailyEnergy, 10) || 0)
+			this.newDailyEnergy = String(dailyEnergy)
+			this.setSetting({ type: 'dailyEnergy', value: dailyEnergy })
+		},
+	},
+}
+</script>
+
+<style lang="scss" scoped>
+.energy-modal {
+	padding: 20px;
+
+	&__summary {
+		display: flex;
+		gap: 24px;
+		margin-bottom: 12px;
+
+		.summary__item {
+			display: flex;
+			flex-direction: column;
+		}
+
+		.summary__label {
+			color: var(--color-text-lighter);
+		}
+	}
+
+	&__warning {
+		color: var(--color-error);
+		font-weight: bold;
+	}
+
+	&__list {
+		list-style: none;
+		padding: 0;
+		margin: 0 0 16px 0;
+	}
+
+	&__task {
+		display: flex;
+		justify-content: space-between;
+		gap: 12px;
+		padding: 6px 0;
+		border-bottom: 1px solid var(--color-border);
+
+		.task__summary {
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+
+		.task__score {
+			color: var(--color-text-lighter);
+			white-space: nowrap;
+		}
+	}
+
+	&__empty {
+		color: var(--color-text-lighter);
+		margin: 0 0 16px 0;
+	}
+
+	&__form {
+		display: flex;
+		align-items: flex-end;
+		gap: 12px;
+	}
+}
+</style>

@@ -35,6 +35,12 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 						</option>
 					</select>
 				</li>
+				<li>
+					<NcCheckboxRadioSwitch :model-value="energyEnabled"
+						@update:model-value="value => setSetting({ type: 'energyEnabled', value: value ? 1 : 0 })">
+						{{ t('tasks', 'Energy management') }}
+					</NcCheckboxRadioSwitch>
+				</li>
 				<li class="headline">
 					{{ t('tasks', 'Visibility of Smart Collections') }}
 				</li>
@@ -66,6 +72,7 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 import { translate as t } from '@nextcloud/l10n'
 import moment from '@nextcloud/moment'
 import NcAppNavigationSettings from '@nextcloud/vue/components/NcAppNavigationSettings'
+import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 
 import CalendarToday from 'vue-material-design-icons/CalendarToday.vue'
 import CalendarWeek from 'vue-material-design-icons/CalendarWeek.vue'
@@ -79,6 +86,7 @@ import { mapState, mapGetters, mapActions } from 'vuex'
 export default {
 	components: {
 		NcAppNavigationSettings,
+		NcCheckboxRadioSwitch,
 		CalendarToday,
 		CalendarWeek,
 		CircleOutline,
@@ -124,6 +132,7 @@ export default {
 		}),
 		...mapGetters({
 			calendars: 'getSortedWritableCalendars',
+			energyEnabled: 'energyEnabled',
 		}),
 	},
 	methods: {
@@ -131,6 +140,7 @@ export default {
 
 		...mapActions([
 			'setVisibility',
+			'setSetting',
 		]),
 	},
 }
