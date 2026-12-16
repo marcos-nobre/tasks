@@ -371,7 +371,7 @@ describe('TaskDragContainer.vue', () => {
 		wrapper.unmount()
 	})
 
-	it('Checks the selected task items used for the drag image.', () => {
+	it('Checks the drag feedback of the selected task items.', () => {
 		const items = createTaskItems()
 		const wrapper = shallowMount(TaskDragContainer, {
 			global: {
@@ -398,20 +398,26 @@ describe('TaskDragContainer.vue', () => {
 		expect(wrapper.vm.getSelectedElements()).toEqual([elements[0], elements[2]])
 
 		const dataTransfer = { setDragImage: vi.fn() }
-		// With only one selected element no group drag image is set.
+		// With only one selected element no drag feedback is started.
 		wrapper.vm.selectedTaskKeys = [keys[0]]
-		expect(wrapper.vm.setSelectionDragImage(dataTransfer, elements[0])).toBe(false)
+		expect(wrapper.vm.startSelectionDrag(dataTransfer, { x: 10, y: 20 })).toBe(false)
 		expect(dataTransfer.setDragImage).not.toHaveBeenCalled()
 
-		// With multiple selected elements the group drag image is set.
+		// With multiple selected elements the drag feedback is started.
 		wrapper.vm.selectedTaskKeys = [keys[0], keys[2]]
-		expect(wrapper.vm.setSelectionDragImage(dataTransfer, elements[0])).toBe(true)
+		expect(wrapper.vm.startSelectionDrag(dataTransfer, { x: 10, y: 20 })).toBe(true)
 		expect(dataTransfer.setDragImage).toHaveBeenCalledTimes(1)
+		expect(elements[0].classList.contains('task-item--drag-hidden')).toBe(true)
+		expect(elements[2].classList.contains('task-item--drag-hidden')).toBe(true)
+		expect(document.querySelector('[data-tasks-drag-tooltip]')).not.toBeNull()
 
-		// The drag image is removed when the drag ends.
+		// The tooltip is removed when the drag ends.
 		document.dispatchEvent(new Event('dragend'))
-		expect(document.querySelectorAll('[data-tasks-drag-image]')).toHaveLength(0)
+		expect(document.querySelector('[data-tasks-drag-tooltip]')).toBeNull()
 
+		// Unmounting restores the hidden tasks.
 		wrapper.unmount()
+		expect(elements[0].classList.contains('task-item--drag-hidden')).toBe(false)
+		expect(elements[2].classList.contains('task-item--drag-hidden')).toBe(false)
 	})
 })

@@ -567,8 +567,8 @@ export default {
 			// Export the multi selection so drop targets can handle the whole group.
 			if (this.isTaskSelected && this.taskDragSelection?.getSelectionCount() > 1) {
 				e.dataTransfer.setData(TASK_SELECTION_MIME, JSON.stringify(this.taskDragSelection.getSelectedUris()))
-				// Show all selected tasks as drag image.
-				this.taskDragSelection.setDragImage?.(e.dataTransfer, this.$refs.taskItem, { x: e.clientX, y: e.clientY })
+				// Hide the selected tasks and show the drag tooltip while dragging.
+				this.taskDragSelection.startDrag?.(e.dataTransfer, { x: e.clientX, y: e.clientY })
 			}
 		},
 
@@ -773,6 +773,16 @@ $breakpoint-mobile: 1024px;
 	position: relative;
 	cursor: default;
 	list-style: none outside none;
+	transition: opacity 150ms ease;
+
+	@media (prefers-reduced-motion: reduce) {
+		transition: none;
+	}
+
+	&--drag-hidden {
+		opacity: 0;
+		pointer-events: none;
+	}
 
 	&--closed .task-item__body .task-body__info {
 		opacity: .6;
@@ -804,8 +814,7 @@ $breakpoint-mobile: 1024px;
 		}
 	}
 
-	&.sortable-ghost,
-	&.task-item--drag-image {
+	&.sortable-ghost {
 		filter: drop-shadow(0 0 3px var(--color-primary-element));
 		z-index: 5;
 	}

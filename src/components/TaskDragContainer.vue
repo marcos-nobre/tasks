@@ -42,7 +42,14 @@ import { sort } from '../store/storeHelper.js'
 import { updateSelection } from '../utils/taskSelection.js'
 import { computeGroupDropOrder, computeSortOrderChanges } from '../utils/taskReorder.js'
 import { setDragSession, getDragSession, clearDragSession } from '../utils/taskDragSession.js'
-import { setTaskGroupDragImage, clearTaskDragImage } from '../utils/taskDragImage.js'
+import {
+	beginTaskDragFeedback,
+	claimTaskDragDrop,
+	isTaskDragDropClaimed,
+	revealTaskDragItems,
+	clearTaskDragFeedback,
+	disableNativeDragPreview,
+} from '../utils/taskDragFeedback.js'
 
 import { Sortable } from 'sortablejs-vue3'
 import { mapGetters, mapActions, mapMutations } from 'vuex'
@@ -59,7 +66,7 @@ export default {
 				getSelectedUris: () => this.getSelectedTasks().map(task => task.uri),
 				getSelectionCount: () => this.selectedTaskKeys.length,
 				getSelectedElements: () => this.getSelectedElements(),
-				setDragImage: (dataTransfer, draggedElement, pointer) => this.setSelectionDragImage(dataTransfer, draggedElement, pointer),
+				startDrag: (dataTransfer, pointer) => this.startSelectionDrag(dataTransfer, pointer),
 			},
 		}
 	},
@@ -130,7 +137,7 @@ export default {
 		document.removeEventListener('keydown', this.onDocumentKeydown)
 		document.removeEventListener('mousedown', this.onDocumentMouseDown)
 		clearDragSession()
-		clearTaskDragImage()
+		clearTaskDragFeedback()
 	},
 	methods: {
 		...mapActions([
@@ -211,26 +218,29 @@ export default {
 		},
 
 		/**
-		 * Sets the drag image of a multi-selection drag to all selected task items.
+		 * Starts the drag feedback for a selected group of tasks.
+		 *
+		 * The selected task items fade out while the drag tooltip shows the
+		 * number of tasks being moved.
 		 *
 		 * @param {DataTransfer} dataTransfer The dataTransfer object of the drag event
-		 * @param {HTMLElement} draggedElement The dragged task item
 		 * @param {object} [pointer] The pointer position of the drag event
 		 * @param {number} [pointer.x] The x coordinate
 		 * @param {number} [pointer.y] The y coordinate
-		 * @return {boolean} If the drag image was set
+		 * @return {boolean} If the drag feedback was started
 		 */
-		setSelectionDragImage(dataTransfer, draggedElement, pointer = {}) {
+		startSelectionDrag(dataTransfer, pointer = {}) {
 			const elements = this.getSelectedElements()
-			if (elements.length < 2) {
+			const tasks = this.getSelectedTasks()
+			if (elements.length < 2 || tasks.length < 2) {
 				return false
 			}
-			const pointerX = pointer.x || this.pointerDown?.x || 0
-			const pointerY = pointer.y || this.pointerDown?.y || 0
-			return setTaskGroupDragImage(dataTransfer, elements, {
-				draggedElement: draggedElement ?? elements[0],
-				pointerX,
-				pointerY,
+			disableNativeDragPreview(dataTransfer)
+			return beginTaskDragFeedback({
+				elements,
+				count: tasks.length,
+				x: pointer.x || this.pointerDown?.x || 0,
+				y: pointer.y || this.pointerDown?.y || 0,
 			})
 		},
 
@@ -505,12 +515,18 @@ export default {
 		 *
 		 * @param {object} $event The event which caused the drop
 		 */
-		onEnd($event) {
+		async onEnd($event) {
 			const session = getDragSession()
 			// Don't do anything if the tasks are not sorted but moved.
 			if ($event.to !== $event.from) {
 				if (session.active && session.sourceId === this.$.uid) {
+					const uris = session.tasks.map(task => task.uri)
 					clearDragSession()
+					if (!isTaskDragDropClaimed()) {
+						claimTaskDragDrop()
+						await this.$nextTick()
+						revealTaskDragItems(uris)
+					}
 				}
 				return
 			}
@@ -522,8 +538,17 @@ export default {
 				&& session.sourceId === this.$.uid
 				&& draggedKey === session.draggedKey
 				&& session.tasks.length > 1) {
+				const uris = session.tasks.map(task => task.uri)
+				const alreadyClaimed = isTaskDragDropClaimed()
+				if (!alreadyClaimed) {
+					claimTaskDragDrop()
+				}
 				this.adjustSortOrderForGroup($event.oldIndex, $event.newIndex, draggedKey)
 				clearDragSession()
+				if (!alreadyClaimed) {
+					await this.$nextTick()
+					revealTaskDragItems(uris)
+				}
 				return
 			}
 			clearDragSession()
@@ -588,8 +613,10 @@ export default {
 		 * @param {object} session The drag session of the source list
 		 */
 		async onAddGroup($event, session) {
+			claimTaskDragDrop()
 			clearDragSession()
 			const groupTasks = [...session.tasks]
+			const movedUris = groupTasks.map(task => task.uri)
 			const draggedTask = groupTasks.find(task => task.key === session.draggedKey)
 				?? this.getTask($event.item?.attributes?.['task-id']?.value)
 			// Remove the drag item from the DOM, so it doesn't show up twice.
@@ -640,6 +667,8 @@ export default {
 				session.sourceVm.clearSelection()
 				session.sourceVm.$forceUpdate()
 			}
+			await this.$nextTick()
+			revealTaskDragItems(movedUris)
 			$event.stopPropagation()
 		},
 

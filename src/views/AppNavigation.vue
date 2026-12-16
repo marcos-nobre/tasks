@@ -116,6 +116,7 @@ import { vOnClickOutside as ClickOutside } from '@vueuse/components'
 import { mapState, mapGetters, mapActions } from 'vuex'
 
 import { getDraggedTaskUris } from '../utils/taskSelection.js'
+import { claimTaskDragDrop, revealTaskDragItems } from '../utils/taskDragFeedback.js'
 
 export default {
 	components: {
@@ -323,6 +324,7 @@ export default {
 				return
 			}
 			const taskUris = getDraggedTaskUris(e.dataTransfer)
+			claimTaskDragDrop()
 			taskUris.forEach(taskUri => {
 				const task = this.getTask(taskUri)
 				if (!task || task.calendar.readOnly) {
@@ -346,6 +348,7 @@ export default {
 					break
 				}
 			})
+			this.$nextTick(() => revealTaskDragItems(taskUris))
 		},
 		hideCollection(collection) {
 			switch (collection.show) {

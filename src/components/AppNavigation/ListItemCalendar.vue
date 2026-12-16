@@ -151,6 +151,7 @@ import { vOnClickOutside as ClickOutside } from '@vueuse/components'
 import { mapGetters, mapActions } from 'vuex'
 
 import { getDraggedTaskUris } from '../../utils/taskSelection.js'
+import { claimTaskDragDrop, revealTaskDragItems } from '../../utils/taskDragFeedback.js'
 
 const CD_DURATION = 7
 
@@ -368,12 +369,15 @@ export default {
 			const calendars = document.querySelectorAll('li.list')
 			calendars.forEach((f) => { f.classList.remove('dnd-hover') })
 			const taskUris = getDraggedTaskUris(e.dataTransfer)
+			claimTaskDragDrop()
 			for (const taskUri of taskUris) {
 				const task = this.getTask(taskUri)
 				if (task && this.calendar !== task.calendar && !task.calendar.readOnly) {
 					await this.moveTask({ task, calendar: this.calendar, parent: undefined })
 				}
 			}
+			await this.$nextTick()
+			revealTaskDragItems(taskUris)
 		},
 		editCalendar() {
 			this.editing = true
