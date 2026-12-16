@@ -688,7 +688,7 @@ export default {
 			return null
 		},
 		keywordHint() {
-			return t('tasks', 'Tip: add keywords like @today, @tomorrow, 2027-01-04 or every friday to set due dates and repetitions.')
+			return t('tasks', 'Tip: add keywords like @today, @tomorrow, 2027-01-04, every friday or !2/2 (duration/complexity) to set due dates, repetitions and energy.')
 		},
 		startDateString() {
 			if (this.task.startMoment.isValid()) {

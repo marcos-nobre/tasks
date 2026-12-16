@@ -1468,11 +1468,20 @@ const actions = {
 			}
 		}
 
-		if (keywords.hasKeyword) {
+		if (keywords.due) {
 			context.commit('setDue', {
 				task,
 				due: moment(keywords.due),
 				allDay: keywords.allDay,
+			})
+		}
+
+		const hasEnergyKeyword = keywords.energyTime !== null || keywords.energyComplexity !== null
+		if (hasEnergyKeyword) {
+			context.commit('setEnergy', {
+				task,
+				time: keywords.energyTime !== null ? keywords.energyTime : task.energyTime,
+				complexity: keywords.energyComplexity !== null ? keywords.energyComplexity : task.energyComplexity,
 			})
 		}
 
@@ -1481,6 +1490,9 @@ const actions = {
 		}
 
 		await context.dispatch('updateTask', task)
+		if (hasEnergyKeyword) {
+			await context.dispatch('checkEnergyLimit', task)
+		}
 	},
 
 	/**

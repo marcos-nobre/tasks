@@ -536,4 +536,50 @@ describe('store/tasks - setSummary keywords', () => {
 		expect(task.tags).toEqual(['antiga'])
 		expect(task.isRecurring).toBe(false)
 	})
+
+	it('applies energy keywords when editing a task summary', async () => {
+		const task = createEditableTask()
+		const context = createMutationContext()
+
+		await actions.setSummary(context, { task, summary: 'Lavar !2/3' })
+
+		expect(task.summary).toBe('Lavar')
+		expect(task.energyTime).toBe(2)
+		expect(task.energyComplexity).toBe(3)
+		expect(task.energy).toBe(2.5)
+		expect(task.due).toBe(null)
+		expect(context.dispatch).toHaveBeenCalledWith('updateTask', task)
+		expect(context.dispatch).toHaveBeenCalledWith('checkEnergyLimit', task)
+		expect(context.dispatch).toHaveBeenCalledTimes(2)
+	})
+
+	it('combines energy and date keywords when editing a task summary', async () => {
+		const task = createEditableTask()
+		const context = createMutationContext()
+
+		await actions.setSummary(context, { task, summary: 'Reunião @hoje !4/2' })
+
+		expect(task.summary).toBe('Reunião')
+		expect(task.dueMoment.format('YYYY-MM-DDTHH:mm:ss')).toBe('2019-01-01T00:00:00')
+		expect(task.allDay).toBe(true)
+		expect(task.energyTime).toBe(4)
+		expect(task.energyComplexity).toBe(2)
+		expect(task.energy).toBe(3)
+		expect(context.dispatch).toHaveBeenCalledWith('checkEnergyLimit', task)
+	})
+
+	it('keeps the existing due date when adding an energy keyword', async () => {
+		const task = createEditableTask('vcalendars/calendar1/vcalendar-vtodo1')
+		const context = createMutationContext()
+
+		expect(task.dueMoment.format('YYYY-MM-DDTHH:mm:ss')).toBe('2019-01-01T12:34:00')
+
+		await actions.setSummary(context, { task, summary: 'Pagar !2/2' })
+
+		expect(task.summary).toBe('Pagar')
+		expect(task.dueMoment.format('YYYY-MM-DDTHH:mm:ss')).toBe('2019-01-01T12:34:00')
+		expect(task.energyTime).toBe(2)
+		expect(task.energyComplexity).toBe(2)
+		expect(task.energy).toBe(2)
+	})
 })
