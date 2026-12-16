@@ -1,3 +1,9 @@
+## 0.18.2 - 2026-12-16
+
+### Fixed
+- Apply `!duration/complexity` energy keywords when editing a task summary in the sidebar without touching the due date
+- Add missing pt_BR translations for the energy management feature and update the sidebar keyword hint
+
 ## 0.18.1 - 2026-06-29
 
 ### Fixed
