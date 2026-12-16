@@ -26,7 +26,7 @@ import { store } from '../setupStore.js'
 
 import { shallowMount } from '@vue/test-utils'
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 describe('AppSidebar.vue', () => {
 	'use strict'
@@ -89,5 +89,26 @@ describe('AppSidebar.vue', () => {
 
 		actual = wrapper.vm.newCompletedDate
 		expect(actual.getTime()).toBe(expected.getTime())
+	})
+
+	it('Discards an unsaved summary edit when editing is dismissed', async () => {
+		const wrapper = shallowMount(AppSidebar, {
+			global: {
+				plugins: [store, router],
+			},
+		})
+		const setSummary = vi.spyOn(wrapper.vm, 'setSummary').mockImplementation(() => Promise.resolve())
+		const sidebar = wrapper.findComponent({ name: 'NcAppSidebar' })
+		const originalSummary = wrapper.vm.task.summary
+
+		wrapper.vm.updateSummary('Tarefa nova @hoje')
+		sidebar.vm.$emit('update:nameEditable', false)
+		sidebar.vm.$emit('dismissEditing')
+		await wrapper.vm.$nextTick()
+		wrapper.vm.saveSummary()
+
+		expect(wrapper.vm.summarySaved).toBe(true)
+		expect(wrapper.vm.newSummary).toBe(originalSummary)
+		expect(setSummary).not.toHaveBeenCalled()
 	})
 })

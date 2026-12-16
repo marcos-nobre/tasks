@@ -836,6 +836,21 @@ const mutations = {
 	},
 }
 
+/**
+ * Parses tags and date/time/recurrence keywords from a task summary.
+ *
+ * @param {string} summary The raw task summary
+ * @return {{tags: string[], keywords: object}} The parsed tags and keywords
+ */
+function parseTaskSummary(summary) {
+	const parsed = parseString(summary)
+	const keywords = parseTaskKeywords(parsed.summary, {
+		now: moment(),
+		locale: getLanguage(),
+	})
+	return { tags: parsed.tags, keywords }
+}
+
 const actions = {
 
 	/**
@@ -856,15 +871,11 @@ const actions = {
 		}
 		const task = new Task('BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//Nextcloud Tasks v' + appVersion + '\nEND:VCALENDAR', taskData.calendar)
 
-		const parsed = parseString(taskData.summary)
-		const keywords = parseTaskKeywords(parsed.summary, {
-			now: moment(),
-			locale: getLanguage(),
-		})
+		const { tags, keywords } = parseTaskSummary(taskData.summary)
 
 		task.created = ICAL.Time.fromJSDate(new Date(), true)
 		task.summary = keywords.summary
-		task.tags = parsed.tags
+		task.tags = tags
 		task.hidesubtasks = 0
 		if (taskData.priority) {
 			task.priority = taskData.priority
@@ -1351,14 +1362,46 @@ const actions = {
 	},
 
 	/**
-	 * Sets the summary of a task
+	 * Sets the summary of a task.
+	 *
+	 * Tags and keywords in the summary are parsed like in createTask:
+	 * `#tags` are added to the existing tags, keywords overwrite the due
+	 * date, all-day flag and recurrence rule of the task.
 	 *
 	 * @param {object} context The store context
-	 * @param {Task} task The task to update
+	 * @param {object} data Destructuring object
+	 * @param {Task} data.task The task to update
+	 * @param {string} data.summary The new summary
 	 */
 	async setSummary(context, { task, summary }) {
-		context.commit('setSummary', { task, summary })
-		context.dispatch('updateTask', task)
+		const parsed = parseString(summary)
+		const keywords = parseTaskKeywords(parsed.summary, {
+			now: moment(),
+			locale: getLanguage(),
+		})
+
+		context.commit('setSummary', { task, summary: keywords.summary })
+
+		if (parsed.tags.length > 0) {
+			const newTags = [...new Set(parsed.tags)].filter(tag => !task.tags.includes(tag))
+			if (newTags.length > 0) {
+				context.commit('setTags', { task, tags: task.tags.concat(newTags) })
+			}
+		}
+
+		if (keywords.hasKeyword) {
+			context.commit('setDue', {
+				task,
+				due: moment(keywords.due),
+				allDay: keywords.allDay,
+			})
+		}
+
+		if (keywords.recurrenceRule) {
+			applyRecurrenceRuleToTask(task, keywords.recurrenceRule)
+		}
+
+		await context.dispatch('updateTask', task)
 	},
 
 	/**
