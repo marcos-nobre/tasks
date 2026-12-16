@@ -23,7 +23,7 @@
 
 import { Calendar } from './calendars.js'
 import { findVTODObyUid } from './cdav-requests.js'
-import { isParentInList, momentToICALTime, parseString } from './storeHelper.js'
+import { isParentInList, isTaskToday, momentToICALTime, parseString } from './storeHelper.js'
 import { applyRecurrenceRuleToTask, getDefaultRecurrenceRuleObject } from '../models/recurrenceRule.js'
 import SyncStatus from '../models/syncStatus.js'
 import Task from '../models/task.js'
@@ -340,6 +340,60 @@ const getters = {
 			return tags
 		}, []).sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }))
 	},
+
+	/**
+	 * Returns all tasks completed today with an energy rating
+	 *
+	 * @param {object} state The store data
+	 * @param {object} getters The store getters
+	 * @return {Array<Task>} The tasks completed today
+	 */
+	energyTodayTasks: (state, getters) => {
+		const today = moment()
+		return getters.getAllTasks.filter(task => {
+			return task.completed
+				&& task.completedDateMoment.isValid()
+				&& task.completedDateMoment.isSame(today, 'day')
+				&& task.energy > 0
+		})
+	},
+
+	/**
+	 * Returns the energy consumed by tasks completed today
+	 *
+	 * @param {object} state The store data
+	 * @param {object} getters The store getters
+	 * @return {number} The energy consumed today
+	 */
+	energyToday: (state, getters) => {
+		return getters.energyTodayTasks.reduce((sum, task) => sum + task.energy, 0)
+	},
+
+	/**
+	 * Returns all open tasks scheduled for today (today or overdue) with an energy rating
+	 *
+	 * @param {object} state The store data
+	 * @param {object} getters The store getters
+	 * @return {Array<Task>} The tasks scheduled for today
+	 */
+	energyPlannedTodayTasks: (state, getters) => {
+		return getters.getAllTasks.filter(task => {
+			return !task.closed
+				&& isTaskToday(task)
+				&& task.energy > 0
+		})
+	},
+
+	/**
+	 * Returns the energy planned for open tasks scheduled for today (today or overdue)
+	 *
+	 * @param {object} state The store data
+	 * @param {object} getters The store getters
+	 * @return {number} The energy planned for today
+	 */
+	energyPlannedToday: (state, getters) => {
+		return getters.energyPlannedTodayTasks.reduce((sum, task) => sum + task.energy, 0)
+	},
 }
 
 const mutations = {
@@ -589,6 +643,24 @@ const mutations = {
 	 */
 	setUrl(state, { task, url }) {
 		task.customUrl = url
+	},
+
+	/**
+	 * Sets the energy ratings of a task
+	 *
+	 * @param {object} state The store data
+	 * @param {object} data Destructuring object
+	 * @param {Task} data.task The task
+	 * @param {number} data.time The duration rating (1-5 or 0/unset)
+	 * @param {number} data.complexity The complexity rating (1-5 or 0/unset)
+	 */
+	setEnergy(state, { task, time, complexity }) {
+		if (time !== undefined) {
+			task.energyTime = time
+		}
+		if (complexity !== undefined) {
+			task.energyComplexity = complexity
+		}
 	},
 
 	/**
@@ -886,7 +958,7 @@ const actions = {
 		if (taskData.note) {
 			task.note = taskData.note
 		}
-		if (keywords.hasKeyword) {
+		if (keywords.due) {
 			// Keywords take precedence over defaults passed by the caller
 			task.due = momentToICALTime(moment(keywords.due), keywords.allDay)
 		} else {
@@ -899,6 +971,12 @@ const actions = {
 			if (taskData.allDay) {
 				task.allDay = taskData.allDay
 			}
+		}
+		if (keywords.energyTime !== null) {
+			task.energyTime = keywords.energyTime
+		}
+		if (keywords.energyComplexity !== null) {
+			task.energyComplexity = keywords.energyComplexity
 		}
 		if (taskData.related) {
 			task.related = taskData.related
@@ -924,6 +1002,7 @@ const actions = {
 			context.commit('addTaskToCalendar', task)
 			const parent = context.getters.getTaskByUid(task.related)
 			context.commit('addTaskToParent', { task, parent })
+			await context.dispatch('checkEnergyLimit', task)
 
 			return task
 		}
@@ -1515,6 +1594,60 @@ const actions = {
 		}
 		context.commit('setUrl', { task, url })
 		context.dispatch('updateTask', task)
+	},
+
+	/**
+	 * Sets the energy ratings of a task
+	 *
+	 * @param {object} context The store context
+	 * @param {object} data Destructuring object
+	 * @param {Task} data.task The task to update
+	 * @param {number} [data.time] The duration rating (0 clears the rating)
+	 * @param {number} [data.complexity] The complexity rating (0 clears the rating)
+	 */
+	async setEnergy(context, { task, time, complexity }) {
+		// Don't edit tasks in read-only calendars
+		if (task.calendar.readOnly) {
+			return
+		}
+		// Don't edit tasks in shared calendars with access class not PUBLIC
+		if (task.calendar.isSharedWithMe && task.class !== 'PUBLIC') {
+			return
+		}
+		const newTime = time === undefined ? task.energyTime : (time === null ? 0 : time)
+		const newComplexity = complexity === undefined ? task.energyComplexity : (complexity === null ? 0 : complexity)
+		if (newTime === task.energyTime && newComplexity === task.energyComplexity) {
+			return
+		}
+		context.commit('setEnergy', { task, time: newTime, complexity: newComplexity })
+		await context.dispatch('updateTask', task)
+		await context.dispatch('checkEnergyLimit', task)
+	},
+
+	/**
+	 * Emits an event when the energy of a task makes today's total exceed the daily limit.
+	 *
+	 * Only checks tasks which count towards today (scheduled today/overdue or completed today)
+	 * and only when energy management is enabled.
+	 *
+	 * @param {object} context The store context
+	 * @param {Task} task The task to check
+	 */
+	async checkEnergyLimit(context, task) {
+		const settings = context.rootState?.settings?.settings || {}
+		if (!settings.energyEnabled) {
+			return
+		}
+		const plannedTasks = context.getters?.energyPlannedTodayTasks || []
+		const consumedTasks = context.getters?.energyTodayTasks || []
+		if (!plannedTasks.includes(task) && !consumedTasks.includes(task)) {
+			return
+		}
+		const total = (context.getters?.energyToday || 0) + (context.getters?.energyPlannedToday || 0)
+		const limit = Number(settings.dailyEnergy) || 25
+		if (total > limit) {
+			emit('tasks:energy:limit-exceeded', { total, limit })
+		}
 	},
 
 	/**

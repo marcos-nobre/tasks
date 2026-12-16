@@ -925,4 +925,69 @@ describe('task', () => {
 			expect(nextOccurrence2.day).toEqual(1)
 		})
 	})
+
+	describe('energy ratings', () => {
+		const energyICS = `BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nextcloud Tasks
+BEGIN:VTODO
+UID:energy-task
+SUMMARY:Energy task
+X-TASKS-ENERGY-TIME:3
+X-TASKS-ENERGY-COMPLEXITY:2
+END:VTODO
+END:VCALENDAR`
+
+		it('reads the ratings and calculates the average energy', () => {
+			const task = new Task(energyICS, {})
+			expect(task.energyTime).toBe(3)
+			expect(task.energyComplexity).toBe(2)
+			expect(task.energy).toBe(2.5)
+		})
+
+		it('defaults to unrated and energy 0 when no properties are present', () => {
+			const task = new Task(loadICS('vcalendars/vcalendar-default'), {})
+			expect(task.energyTime).toBe(0)
+			expect(task.energyComplexity).toBe(0)
+			expect(task.energy).toBe(0)
+		})
+
+		it('only calculates energy when both criteria are rated', () => {
+			const task = new Task(loadICS('vcalendars/vcalendar-default'), {})
+			task.energyTime = 4
+			expect(task.energy).toBe(0)
+			task.energyComplexity = 2
+			expect(task.energy).toBe(3)
+		})
+
+		it('writes the energy properties and supports clearing them', () => {
+			const task = new Task(loadICS('vcalendars/vcalendar-default'), {})
+			task.energyTime = 4
+			task.energyComplexity = 4
+			expect(task.energyTime).toBe(4)
+			expect(task.energyComplexity).toBe(4)
+			expect(task.energy).toBe(4)
+
+			const vData = task.vCalendar.toString()
+			expect(vData).toContain('X-TASKS-ENERGY-TIME:4')
+			expect(vData).toContain('X-TASKS-ENERGY-COMPLEXITY:4')
+
+			task.energyTime = 0
+			task.energyComplexity = null
+			expect(task.energyTime).toBe(0)
+			expect(task.energyComplexity).toBe(0)
+			expect(task.energy).toBe(0)
+			const clearedData = task.vCalendar.toString()
+			expect(clearedData).not.toContain('X-TASKS-ENERGY-TIME')
+			expect(clearedData).not.toContain('X-TASKS-ENERGY-COMPLEXITY')
+		})
+
+		it('rejects out-of-range values', () => {
+			const task = new Task(loadICS('vcalendars/vcalendar-default'), {})
+			task.energyTime = 9
+			task.energyComplexity = -1
+			expect(task.energyTime).toBe(0)
+			expect(task.energyComplexity).toBe(0)
+		})
+	})
 })

@@ -34,6 +34,21 @@ import {
 	mapRecurrenceRuleValueToRecurrenceRuleObject,
 } from './recurrenceRule.js'
 
+/**
+ * Normalizes an energy rating to an integer between 1 and 5.
+ * Anything outside of that range (or missing) is treated as unrated (0).
+ *
+ * @param {*} value The value to normalize
+ * @return {number} The normalized energy rating
+ */
+function normalizeEnergyValue(value) {
+	const intValue = parseInt(value, 10)
+	if (isNaN(intValue) || intValue < 1 || intValue > 5) {
+		return 0
+	}
+	return intValue
+}
+
 export default class Task {
 
 	/**
@@ -125,6 +140,8 @@ export default class Task {
 		this._pinned = this.vtodo.getFirstPropertyValue('x-pinned') === 'true'
 		this._location = this.vtodo.getFirstPropertyValue('location') || ''
 		this._customUrl = this.vtodo.getFirstPropertyValue('url') || ''
+		this._energyTime = normalizeEnergyValue(this.vtodo.getFirstPropertyValue('x-tasks-energy-time'))
+		this._energyComplexity = normalizeEnergyValue(this.vtodo.getFirstPropertyValue('x-tasks-energy-complexity'))
 
 		// Check for RECURRENCE-ID property (this is an exception instance)
 		this._recurrenceId = this.vtodo.getFirstPropertyValue('recurrence-id')
@@ -447,6 +464,50 @@ export default class Task {
 		}
 		this.updateLastModified()
 		this._customUrl = this.vtodo.getFirstPropertyValue('url') || ''
+	}
+
+	get energyTime() {
+		return this._energyTime
+	}
+
+	set energyTime(value) {
+		const energyTime = normalizeEnergyValue(value)
+		if (energyTime === 0) {
+			this.vtodo.removeProperty('x-tasks-energy-time')
+		} else {
+			this.vtodo.updatePropertyWithValue('x-tasks-energy-time', energyTime)
+		}
+		this.updateLastModified()
+		this._energyTime = normalizeEnergyValue(this.vtodo.getFirstPropertyValue('x-tasks-energy-time'))
+	}
+
+	get energyComplexity() {
+		return this._energyComplexity
+	}
+
+	set energyComplexity(value) {
+		const energyComplexity = normalizeEnergyValue(value)
+		if (energyComplexity === 0) {
+			this.vtodo.removeProperty('x-tasks-energy-complexity')
+		} else {
+			this.vtodo.updatePropertyWithValue('x-tasks-energy-complexity', energyComplexity)
+		}
+		this.updateLastModified()
+		this._energyComplexity = normalizeEnergyValue(this.vtodo.getFirstPropertyValue('x-tasks-energy-complexity'))
+	}
+
+	/**
+	 * Returns the energy needed for this task.
+	 * It is the average of duration and complexity and is only calculated
+	 * when both criteria are rated.
+	 *
+	 * @return {number} The energy of the task
+	 */
+	get energy() {
+		if (this._energyTime > 0 && this._energyComplexity > 0) {
+			return (this._energyTime + this._energyComplexity) / 2
+		}
+		return 0
 	}
 
 	get note() {

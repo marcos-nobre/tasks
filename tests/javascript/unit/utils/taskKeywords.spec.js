@@ -27,6 +27,8 @@ const noKeyword = (summary) => ({
 	due: null,
 	allDay: null,
 	recurrenceRule: null,
+	energyTime: null,
+	energyComplexity: null,
 	hasKeyword: false,
 })
 
@@ -54,6 +56,8 @@ describe('utils/taskKeywords - Portuguese', () => {
 			due: '2019-01-01T00:00:00',
 			allDay: true,
 			recurrenceRule: null,
+			energyTime: null,
+			energyComplexity: null,
 			hasKeyword: true,
 		})
 	})
@@ -64,6 +68,8 @@ describe('utils/taskKeywords - Portuguese', () => {
 			due: '2019-01-02T00:00:00',
 			allDay: true,
 			recurrenceRule: null,
+			energyTime: null,
+			energyComplexity: null,
 			hasKeyword: true,
 		})
 	})
@@ -74,6 +80,8 @@ describe('utils/taskKeywords - Portuguese', () => {
 			due: '2019-01-01T15:00:00',
 			allDay: false,
 			recurrenceRule: null,
+			energyTime: null,
+			energyComplexity: null,
 			hasKeyword: true,
 		})
 		expect(parseTaskKeywords('Reunião hoje as 15h', { locale })).toEqual({
@@ -81,6 +89,8 @@ describe('utils/taskKeywords - Portuguese', () => {
 			due: '2019-01-01T15:00:00',
 			allDay: false,
 			recurrenceRule: null,
+			energyTime: null,
+			energyComplexity: null,
 			hasKeyword: true,
 		})
 		expect(parseTaskKeywords('Reunião hoje 15h30', { locale })).toEqual({
@@ -88,6 +98,8 @@ describe('utils/taskKeywords - Portuguese', () => {
 			due: '2019-01-01T15:30:00',
 			allDay: false,
 			recurrenceRule: null,
+			energyTime: null,
+			energyComplexity: null,
 			hasKeyword: true,
 		})
 		expect(parseTaskKeywords('Reunião hoje 15:30', { locale })).toEqual({
@@ -95,6 +107,8 @@ describe('utils/taskKeywords - Portuguese', () => {
 			due: '2019-01-01T15:30:00',
 			allDay: false,
 			recurrenceRule: null,
+			energyTime: null,
+			energyComplexity: null,
 			hasKeyword: true,
 		})
 	})
@@ -123,6 +137,8 @@ describe('utils/taskKeywords - Portuguese', () => {
 			due: '2019-01-02T13:00:00',
 			allDay: false,
 			recurrenceRule: null,
+			energyTime: null,
+			energyComplexity: null,
 			hasKeyword: true,
 		})
 	})
@@ -142,6 +158,8 @@ describe('utils/taskKeywords - Portuguese', () => {
 				byMonthDay: [],
 				bySetPosition: null,
 			},
+			energyTime: null,
+			energyComplexity: null,
 			hasKeyword: true,
 		})
 	})
@@ -346,6 +364,8 @@ describe('utils/taskKeywords - English', () => {
 			due: '2019-01-01T00:00:00',
 			allDay: true,
 			recurrenceRule: null,
+			energyTime: null,
+			energyComplexity: null,
 			hasKeyword: true,
 		})
 		expect(parseTaskKeywords('Pay bill tomorrow', { locale })).toEqual({
@@ -353,6 +373,8 @@ describe('utils/taskKeywords - English', () => {
 			due: '2019-01-02T00:00:00',
 			allDay: true,
 			recurrenceRule: null,
+			energyTime: null,
+			energyComplexity: null,
 			hasKeyword: true,
 		})
 	})
@@ -386,6 +408,8 @@ describe('utils/taskKeywords - English', () => {
 			due: '2019-01-01T15:30:00',
 			allDay: false,
 			recurrenceRule: null,
+			energyTime: null,
+			energyComplexity: null,
 			hasKeyword: true,
 		})
 		expect(parseTaskKeywords('X today at 3pm', { locale }).due).toBe('2019-01-01T15:00:00')
@@ -436,6 +460,8 @@ describe('utils/taskKeywords - numeric dates', () => {
 			due: '2019-12-04T00:00:00',
 			allDay: true,
 			recurrenceRule: null,
+			energyTime: null,
+			energyComplexity: null,
 			hasKeyword: true,
 		})
 	})
@@ -466,6 +492,8 @@ describe('utils/taskKeywords - numeric dates', () => {
 			due: '2027-01-04T15:00:00',
 			allDay: false,
 			recurrenceRule: null,
+			energyTime: null,
+			energyComplexity: null,
 			hasKeyword: true,
 		})
 		expect(parseTaskKeywords('X 04/12 9h', { locale: 'pt_BR' }).due).toBe('2019-12-04T09:00:00')
@@ -514,5 +542,68 @@ describe('utils/taskKeywords - numeric dates', () => {
 		const second = parseTaskKeywords('X amanhã 04/12', { locale: 'pt_BR' })
 		expect(second.summary).toBe('X 04/12')
 		expect(second.due).toBe('2019-01-02T00:00:00')
+	})
+})
+
+describe('utils/taskKeywords - energy', () => {
+	it('parses !duration/complexity without setting a due date', () => {
+		for (const locale of ['pt_BR', 'en']) {
+			expect(parseTaskKeywords('Lavar !2/2', { locale })).toEqual({
+				summary: 'Lavar',
+				due: null,
+				allDay: null,
+				recurrenceRule: null,
+				energyTime: 2,
+				energyComplexity: 2,
+				hasKeyword: true,
+			})
+		}
+	})
+
+	it('combines energy with date keywords in any order', () => {
+		const first = parseTaskKeywords('Reunião @hoje !3/1', { locale: 'pt_BR' })
+		expect(first).toEqual({
+			summary: 'Reunião',
+			due: '2019-01-01T00:00:00',
+			allDay: true,
+			recurrenceRule: null,
+			energyTime: 3,
+			energyComplexity: 1,
+			hasKeyword: true,
+		})
+
+		const second = parseTaskKeywords('Reunião !2/3 @amanhã', { locale: 'pt_BR' })
+		expect(second).toEqual({
+			summary: 'Reunião',
+			due: '2019-01-02T00:00:00',
+			allDay: true,
+			recurrenceRule: null,
+			energyTime: 2,
+			energyComplexity: 3,
+			hasKeyword: true,
+		})
+
+		const third = parseTaskKeywords('Meeting tomorrow !4/5', { locale: 'en' })
+		expect(third).toEqual({
+			summary: 'Meeting',
+			due: '2019-01-02T00:00:00',
+			allDay: true,
+			recurrenceRule: null,
+			energyTime: 4,
+			energyComplexity: 5,
+			hasKeyword: true,
+		})
+	})
+
+	it('ignores invalid energy keywords and keeps them in the summary', () => {
+		for (const text of ['X !6/2', 'X !0/2', 'X !2', 'X !2/6', 'X !2/3/4', 'X foo!2/2', 'Fazer isso!']) {
+			expect(parseTaskKeywords(text, { locale: 'pt_BR' })).toEqual(noKeyword(text))
+		}
+		expect(parseTaskKeywords('!2/2', { locale: 'pt_BR' })).toEqual(noKeyword('!2/2'))
+	})
+
+	it('does not steal numeric dates', () => {
+		expect(parseTaskKeywords('X 2/2', { locale: 'pt_BR' }).due).toBe('2019-02-02T00:00:00')
+		expect(parseTaskKeywords('X @2/2', { locale: 'pt_BR' }).due).toBe('2019-02-02T00:00:00')
 	})
 })

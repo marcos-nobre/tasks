@@ -83,6 +83,22 @@ const getters = {
 	 * @return {string} The current view of the Calendar app
 	 */
 	calendarView: (state) => state.settings.calendarView,
+
+	/**
+	 * Returns whether the energy management feature is enabled
+	 *
+	 * @param {object} state The store data
+	 * @return {boolean} Whether energy management is enabled
+	 */
+	energyEnabled: (state) => !!state.settings.energyEnabled,
+
+	/**
+	 * Returns the daily energy budget
+	 *
+	 * @param {object} state The store data
+	 * @return {number} The daily energy budget
+	 */
+	dailyEnergy: (state) => Number(state.settings.dailyEnergy) || 25,
 }
 
 const mutations = {
@@ -136,6 +152,8 @@ const actions = {
 			sortDirection: loadState('tasks', 'sortDirection'),
 			allDay: loadState('tasks', 'allDay'),
 			initialRoute: loadState('tasks', 'initialRoute'),
+			energyEnabled: loadState('tasks', 'energyEnabled'),
+			dailyEnergy: loadState('tasks', 'dailyEnergy'),
 			calendarEnabled: loadState('tasks', 'calendarEnabled'),
 			showTasks: loadState('tasks', 'showTasks'),
 			calendarView: loadState('tasks', 'calendarView'),

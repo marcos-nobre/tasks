@@ -519,6 +519,7 @@ function parseString(str) {
 
 export {
 	isTaskInList,
+	isTaskToday,
 	overdue,
 	isParentInList,
 	sort,

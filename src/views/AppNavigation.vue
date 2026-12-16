@@ -56,6 +56,7 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 						@click="setInitialRoute(`/calendars/${element.id}`)" />
 				</template>
 			</Sortable>
+			<EnergyCard v-if="energyEnabled" />
 			<NcAppNavigationItem v-click-outside="() => {creating = false}"
 				:name="t('tasks', 'Add List…')"
 				:class="{'collection--edit': creating}"
@@ -93,6 +94,7 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 <script>
 import ListItemCalendar from '../components/AppNavigation/ListItemCalendar.vue'
 import Colorpicker from '../components/AppNavigation/Colorpicker.vue'
+import EnergyCard from '../components/AppNavigation/EnergyCard.vue'
 import AppNavigationSettings from '../components/AppNavigation/AppNavigationSettings.vue'
 import Trashbin from '../components/AppNavigation/Trashbin.vue'
 
@@ -122,6 +124,7 @@ export default {
 	components: {
 		ListItemCalendar,
 		Colorpicker,
+		EnergyCard,
 		Trashbin,
 		NcAppNavigation,
 		NcAppNavigationItem,
@@ -165,6 +168,7 @@ export default {
 			getTask: 'getTaskByUri',
 			initialRoute: 'initialRoute',
 			hasTrashBin: 'hasTrashBin',
+			energyEnabled: 'energyEnabled',
 		}),
 	},
 	methods: {

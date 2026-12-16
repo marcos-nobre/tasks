@@ -1,4 +1,4 @@
-import { sort, parseString } from '../../../../src/store/storeHelper.js'
+import { sort, parseString, isTaskToday } from '../../../../src/store/storeHelper.js'
 import Task from '../../../../src/models/task.js'
 
 import { loadICS } from '../../../assets/loadAsset.js'
@@ -49,6 +49,21 @@ describe('storeHelper - sort', () => {
 		expect(receivedTasks[3].tags[0]).toBe('B')
 		expect(receivedTasks[3].tags[1]).toBe('C')
 		expect(receivedTasks[3].tags).toHaveLength(2)
+	})
+})
+
+describe('storeHelper - isTaskToday', () => {
+	'use strict'
+
+	it('returns true for overdue tasks', () => {
+		// The test clock is fixed at 2019-01-01T12:34:56
+		expect(isTaskToday(tasks[1])).toBe(true) // due 2018-11-19
+		expect(isTaskToday(tasks[3])).toBe(true) // due 2015-11-19
+	})
+
+	it('returns false for future tasks and tasks without dates', () => {
+		expect(isTaskToday(tasks[0])).toBe(false) // due 2019-11-19
+		expect(isTaskToday(tasks[2])).toBe(false) // due undefined
 	})
 })
 

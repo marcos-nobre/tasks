@@ -35,6 +35,7 @@ const BUSINESS_DAYS = ['MO', 'TU', 'WE', 'TH', 'FR']
 
 const BOUNDARY_BEFORE = '(^|\\s)@?'
 const BOUNDARY_AFTER = '(?=$|\\s|[.,;:!?])'
+const ENERGY_BOUNDARY_BEFORE = '(^|\\s)'
 
 /*
  * Dictionaries of supported keywords per language.
@@ -450,6 +451,27 @@ function findNumericDateMatch(normalized, dict, now) {
 }
 
 /**
+ * Finds an energy keyword like `!2/3` (duration/complexity).
+ * Both values must be between 1 and 5.
+ *
+ * @param {string} normalized The normalized summary
+ * @return {{start: number, end: number, time: number, complexity: number}|null}
+ */
+function findEnergyMatch(normalized) {
+	const regex = new RegExp(`${ENERGY_BOUNDARY_BEFORE}!([1-5])/([1-5])${BOUNDARY_AFTER}`)
+	const match = regex.exec(normalized)
+	if (!match) {
+		return null
+	}
+	return {
+		start: match.index + match[1].length,
+		end: match.index + match[0].length,
+		time: parseInt(match[2], 10),
+		complexity: parseInt(match[3], 10),
+	}
+}
+
+/**
  * Collects all date/recurrence keyword candidates found in the text.
  *
  * @param {string} normalized The normalized summary
@@ -763,13 +785,13 @@ function removeSpans(input, map, spans) {
 }
 
 /**
- * Parses date, time and recurrence keywords from a task summary.
+ * Parses date, time, recurrence and energy keywords from a task summary.
  *
  * @param {string} summary The task summary
  * @param {object} [options] Parsing options
  * @param {moment.Moment} [options.now] The reference date, defaults to now
  * @param {string} [options.locale] The language code, e.g. `pt_BR`, defaults to `en`
- * @return {{summary: string, due: string|null, allDay: boolean|null, recurrenceRule: object|null, hasKeyword: boolean}}
+ * @return {{summary: string, due: string|null, allDay: boolean|null, recurrenceRule: object|null, energyTime: number|null, energyComplexity: number|null, hasKeyword: boolean}}
  */
 export function parseTaskKeywords(summary, { now = moment(), locale = 'en' } = {}) {
 	const dict = DICTIONARIES[resolveLocale(locale)]
@@ -784,13 +806,16 @@ export function parseTaskKeywords(summary, { now = moment(), locale = 'en' } = {
 	const timeCandidate = embeddedTime
 		? null
 		: pickEarliest(collectTimeCandidates(normalized, dict))
+	const energyCandidate = findEnergyMatch(normalized)
 
-	if (!dateCandidate && !timeCandidate) {
+	if (!dateCandidate && !timeCandidate && !energyCandidate) {
 		return {
 			summary,
 			due: null,
 			allDay: null,
 			recurrenceRule: null,
+			energyTime: null,
+			energyComplexity: null,
 			hasKeyword: false,
 		}
 	}
@@ -799,98 +824,102 @@ export function parseTaskKeywords(summary, { now = moment(), locale = 'en' } = {
 
 	let date = today.clone()
 	let recurrenceRule = null
+	let due = null
+	let allDay = null
 
-	if (dateCandidate) {
-		switch (dateCandidate.type) {
-		case 'today':
-			date = today.clone()
-			break
-		case 'tomorrow':
-			date = today.clone().add(1, 'day')
-			break
-		case 'explicitDate':
-			if (dateCandidate.year !== null) {
-				date = buildDateMoment(dateCandidate.year, dateCandidate.month, dateCandidate.day) || today.clone()
-			} else {
-				date = resolveDateWithoutYear(today, dateCandidate.month, dateCandidate.day, time, base) || today.clone()
-			}
-			break
-		case 'daily':
-		case 'dailyTime':
-			if (time && !withTime(today, time).isAfter(base)) {
+	if (dateCandidate || timeCandidate) {
+		if (dateCandidate) {
+			switch (dateCandidate.type) {
+			case 'today':
+				date = today.clone()
+				break
+			case 'tomorrow':
 				date = today.clone().add(1, 'day')
+				break
+			case 'explicitDate':
+				if (dateCandidate.year !== null) {
+					date = buildDateMoment(dateCandidate.year, dateCandidate.month, dateCandidate.day) || today.clone()
+				} else {
+					date = resolveDateWithoutYear(today, dateCandidate.month, dateCandidate.day, time, base) || today.clone()
+				}
+				break
+			case 'daily':
+			case 'dailyTime':
+				if (time && !withTime(today, time).isAfter(base)) {
+					date = today.clone().add(1, 'day')
+				}
+				recurrenceRule = createRecurrenceRule({ frequency: 'DAILY' })
+				break
+			case 'weekly': {
+				const byDay = JS_DAY_TO_DAY[today.day()]
+				if (time && !withTime(today, time).isAfter(base)) {
+					date = today.clone().add(1, 'week')
+				}
+				recurrenceRule = createRecurrenceRule({ frequency: 'WEEKLY', byDay: [byDay] })
+				break
 			}
-			recurrenceRule = createRecurrenceRule({ frequency: 'DAILY' })
-			break
-		case 'weekly': {
-			const byDay = JS_DAY_TO_DAY[today.day()]
-			if (time && !withTime(today, time).isAfter(base)) {
-				date = today.clone().add(1, 'week')
+			case 'monthly':
+				if (time && !withTime(today, time).isAfter(base)) {
+					date = today.clone().add(1, 'month')
+				}
+				recurrenceRule = createRecurrenceRule({ frequency: 'MONTHLY', byMonthDay: [date.date()] })
+				break
+			case 'yearly':
+				if (time && !withTime(today, time).isAfter(base)) {
+					date = today.clone().add(1, 'year')
+				}
+				recurrenceRule = createRecurrenceRule({
+					frequency: 'YEARLY',
+					byMonth: [date.month() + 1],
+					byMonthDay: [date.date()],
+				})
+				break
+			case 'monthlyDay':
+				date = findNextMonthlyDay(base, dateCandidate.day, time)
+				recurrenceRule = createRecurrenceRule({
+					frequency: 'MONTHLY',
+					byMonthDay: [dateCandidate.day],
+				})
+				break
+			case 'businessDay':
+				date = findNextBusinessDay(base, dateCandidate.position, time)
+				recurrenceRule = createRecurrenceRule({
+					frequency: 'MONTHLY',
+					byDay: BUSINESS_DAYS,
+					bySetPosition: dateCandidate.position,
+				})
+				break
+			case 'weekdays':
+				date = findNextWeekday(base, dateCandidate.days, time)
+				recurrenceRule = createRecurrenceRule({ frequency: 'WEEKLY', byDay: dateCandidate.days })
+				break
+			case 'interval': {
+				const ruleProps = {
+					frequency: dateCandidate.frequency,
+					interval: dateCandidate.count,
+				}
+				const intervalUnits = { DAILY: 'days', WEEKLY: 'weeks', MONTHLY: 'months', YEARLY: 'years' }
+				if (dateCandidate.frequency === 'WEEKLY') {
+					ruleProps.byDay = [JS_DAY_TO_DAY[today.day()]]
+				} else if (dateCandidate.frequency === 'MONTHLY') {
+					ruleProps.byMonthDay = [today.date()]
+				} else if (dateCandidate.frequency === 'YEARLY') {
+					ruleProps.byMonth = [today.month() + 1]
+					ruleProps.byMonthDay = [today.date()]
+				}
+				if (time && !withTime(today, time).isAfter(base)) {
+					date = today.clone().add(dateCandidate.count, intervalUnits[dateCandidate.frequency])
+				}
+				recurrenceRule = createRecurrenceRule(ruleProps)
+				break
 			}
-			recurrenceRule = createRecurrenceRule({ frequency: 'WEEKLY', byDay: [byDay] })
-			break
+			}
 		}
-		case 'monthly':
-			if (time && !withTime(today, time).isAfter(base)) {
-				date = today.clone().add(1, 'month')
-			}
-			recurrenceRule = createRecurrenceRule({ frequency: 'MONTHLY', byMonthDay: [date.date()] })
-			break
-		case 'yearly':
-			if (time && !withTime(today, time).isAfter(base)) {
-				date = today.clone().add(1, 'year')
-			}
-			recurrenceRule = createRecurrenceRule({
-				frequency: 'YEARLY',
-				byMonth: [date.month() + 1],
-				byMonthDay: [date.date()],
-			})
-			break
-		case 'monthlyDay':
-			date = findNextMonthlyDay(base, dateCandidate.day, time)
-			recurrenceRule = createRecurrenceRule({
-				frequency: 'MONTHLY',
-				byMonthDay: [dateCandidate.day],
-			})
-			break
-		case 'businessDay':
-			date = findNextBusinessDay(base, dateCandidate.position, time)
-			recurrenceRule = createRecurrenceRule({
-				frequency: 'MONTHLY',
-				byDay: BUSINESS_DAYS,
-				bySetPosition: dateCandidate.position,
-			})
-			break
-		case 'weekdays':
-			date = findNextWeekday(base, dateCandidate.days, time)
-			recurrenceRule = createRecurrenceRule({ frequency: 'WEEKLY', byDay: dateCandidate.days })
-			break
-		case 'interval': {
-			const ruleProps = {
-				frequency: dateCandidate.frequency,
-				interval: dateCandidate.count,
-			}
-			const intervalUnits = { DAILY: 'days', WEEKLY: 'weeks', MONTHLY: 'months', YEARLY: 'years' }
-			if (dateCandidate.frequency === 'WEEKLY') {
-				ruleProps.byDay = [JS_DAY_TO_DAY[today.day()]]
-			} else if (dateCandidate.frequency === 'MONTHLY') {
-				ruleProps.byMonthDay = [today.date()]
-			} else if (dateCandidate.frequency === 'YEARLY') {
-				ruleProps.byMonth = [today.month() + 1]
-				ruleProps.byMonthDay = [today.date()]
-			}
-			if (time && !withTime(today, time).isAfter(base)) {
-				date = today.clone().add(dateCandidate.count, intervalUnits[dateCandidate.frequency])
-			}
-			recurrenceRule = createRecurrenceRule(ruleProps)
-			break
-		}
-		}
-	}
 
-	const dueMoment = time ? withTime(date, time) : date.clone().startOf('day')
-	const due = dueMoment.format('YYYY-MM-DDTHH:mm:ss')
-	const allDay = !time
+		const dueMoment = time ? withTime(date, time) : date.clone().startOf('day')
+		due = dueMoment.format('YYYY-MM-DDTHH:mm:ss')
+		allDay = !time
+	}
 
 	const spans = []
 	if (dateCandidate) {
@@ -908,6 +937,9 @@ export function parseTaskKeywords(summary, { now = moment(), locale = 'en' } = {
 			spans.splice(0, spans.length, { start: first.start, end: second.end })
 		}
 	}
+	if (energyCandidate) {
+		spans.push({ start: energyCandidate.start, end: energyCandidate.end })
+	}
 
 	const cleanedSummary = removeSpans(summary, map, spans)
 	if (cleanedSummary === '') {
@@ -916,6 +948,8 @@ export function parseTaskKeywords(summary, { now = moment(), locale = 'en' } = {
 			due: null,
 			allDay: null,
 			recurrenceRule: null,
+			energyTime: null,
+			energyComplexity: null,
 			hasKeyword: false,
 		}
 	}
@@ -925,6 +959,8 @@ export function parseTaskKeywords(summary, { now = moment(), locale = 'en' } = {
 		due,
 		allDay,
 		recurrenceRule,
+		energyTime: energyCandidate ? energyCandidate.time : null,
+		energyComplexity: energyCandidate ? energyCandidate.complexity : null,
 		hasKeyword: true,
 	}
 }
