@@ -16,12 +16,14 @@
  *
  */
 
+import Task from '../../../../src/models/task.js'
 import tasksModule from '../../../../src/store/tasks.js'
+import { loadICS } from '../../../assets/loadAsset.js'
 
 import moment from '@nextcloud/moment'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { actions } = tasksModule
+const { actions, mutations } = tasksModule
 
 const l10nState = vi.hoisted(() => ({ language: 'pt_BR' }))
 
@@ -221,5 +223,116 @@ describe('store/tasks - createTask keywords', () => {
 		expect(task2.allDay).toBe(false)
 		const expectedUtc = moment('2027-01-04T15:00:00').utc().format('YYYYMMDDTHHmmss')
 		expect(calendar2.dav.createVObject.mock.calls[0][0]).toContain(`DUE:${expectedUtc}Z`)
+	})
+})
+
+const createEditableTask = (fixture = 'vcalendars/vcalendar-default') => {
+	const calendar = { readOnly: false, isSharedWithMe: false }
+	const task = new Task(loadICS(fixture), calendar)
+	task.dav = { update: vi.fn(async () => {}) }
+	return task
+}
+
+const createMutationContext = () => {
+	const state = {}
+	return {
+		state,
+		rootState: { settings: { settings: {} } },
+		getters: {},
+		commit: vi.fn((type, payload) => {
+			if (mutations[type]) {
+				mutations[type](state, payload)
+			}
+		}),
+		dispatch: vi.fn(async () => {}),
+	}
+}
+
+describe('store/tasks - setSummary keywords', () => {
+	beforeEach(() => {
+		l10nState.language = 'pt_BR'
+	})
+
+	it('applies date keywords when editing a task summary', async () => {
+		const task = createEditableTask()
+		const context = createMutationContext()
+
+		await actions.setSummary(context, { task, summary: 'Lavar os pratos @hoje' })
+
+		expect(task.summary).toBe('Lavar os pratos')
+		expect(task.dueMoment.format('YYYY-MM-DDTHH:mm:ss')).toBe('2019-01-01T00:00:00')
+		expect(task.allDay).toBe(true)
+		expect(context.dispatch).toHaveBeenCalledTimes(1)
+		expect(context.dispatch).toHaveBeenCalledWith('updateTask', task)
+	})
+
+	it('applies recurrence and time keywords when editing a task summary', async () => {
+		const task = createEditableTask()
+		const context = createMutationContext()
+
+		await actions.setSummary(context, { task, summary: 'Academia toda sex 9h' })
+
+		expect(task.summary).toBe('Academia')
+		expect(task.dueMoment.format('YYYY-MM-DDTHH:mm:ss')).toBe('2019-01-04T09:00:00')
+		expect(task.allDay).toBe(false)
+		expect(task.isRecurring).toBe(true)
+		expect(task.recurrenceRule.frequency).toBe('WEEKLY')
+		expect(task.recurrenceRule.byDay).toEqual(['FR'])
+		expect(context.dispatch).toHaveBeenCalledTimes(1)
+	})
+
+	it('merges tags from the edited summary without duplicates', async () => {
+		const task = createEditableTask()
+		task.tags = ['casa']
+		const context = createMutationContext()
+
+		await actions.setSummary(context, { task, summary: 'Comprar #casa #mercado #mercado pão @amanhã' })
+
+		expect(task.summary).toBe('Comprar pão')
+		expect(task.tags).toEqual(['casa', 'mercado'])
+		expect(task.dueMoment.format('YYYY-MM-DDTHH:mm:ss')).toBe('2019-01-02T00:00:00')
+	})
+
+	it('overwrites an existing recurrence rule when a keyword is present', async () => {
+		const task = createEditableTask('vcalendars/vcalendar-recurring-weekly')
+		const context = createMutationContext()
+
+		expect(task.isRecurring).toBe(true)
+		expect(task.recurrenceRule.interval).toBe(2)
+
+		await actions.setSummary(context, { task, summary: 'Academia toda sex' })
+
+		expect(task.summary).toBe('Academia')
+		expect(task.recurrenceRule.frequency).toBe('WEEKLY')
+		expect(task.recurrenceRule.interval).toBe(1)
+		expect(task.recurrenceRule.byDay).toEqual(['FR'])
+		expect(context.dispatch).toHaveBeenCalledTimes(1)
+		expect(context.dispatch).toHaveBeenCalledWith('updateTask', task)
+	})
+
+	it('overwrites an existing due date when a keyword is present', async () => {
+		const task = createEditableTask('vcalendars/calendar1/vcalendar-vtodo1')
+		const context = createMutationContext()
+
+		expect(task.dueMoment.format('YYYY-MM-DDTHH:mm:ss')).toBe('2019-01-01T12:34:00')
+
+		await actions.setSummary(context, { task, summary: 'Pagar conta amanhã' })
+
+		expect(task.summary).toBe('Pagar conta')
+		expect(task.dueMoment.format('YYYY-MM-DDTHH:mm:ss')).toBe('2019-01-02T00:00:00')
+		expect(task.allDay).toBe(true)
+	})
+
+	it('keeps existing fields when the edited summary has no keyword', async () => {
+		const task = createEditableTask('vcalendars/calendar1/vcalendar-vtodo1')
+		task.tags = ['antiga']
+		const context = createMutationContext()
+
+		await actions.setSummary(context, { task, summary: 'Só renomear' })
+
+		expect(task.summary).toBe('Só renomear')
+		expect(task.dueMoment.format('YYYY-MM-DDTHH:mm:ss')).toBe('2019-01-01T12:34:00')
+		expect(task.tags).toEqual(['antiga'])
+		expect(task.isRecurring).toBe(false)
 	})
 })

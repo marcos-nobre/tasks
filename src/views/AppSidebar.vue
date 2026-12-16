@@ -32,6 +32,7 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 		@update:name-editable="editSummary"
 		@update:name="updateSummary"
 		@submit-name="saveSummary()"
+		@dismiss-editing="cancelSummaryEdit"
 		@close="closeAppSidebar()">
 		<template v-if="task" #description>
 			<DateTimePickerItem v-show="!readOnly || task.start"
@@ -110,6 +111,7 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 			</NcActionLink>
 			<NcActionButton v-if="!readOnly"
 				:close-after-click="true"
+				:title="keywordHint"
 				@click="editSummary(true)">
 				<template #icon>
 					<Pencil :size="20" />
@@ -645,6 +647,9 @@ export default {
 			}
 			return null
 		},
+		keywordHint() {
+			return t('tasks', 'Tip: add keywords like @today, @tomorrow, 2027-01-04 or every friday to set due dates and repetitions.')
+		},
 		startDateString() {
 			if (this.task.startMoment.isValid()) {
 				return startDateString(this.task)
@@ -828,6 +833,14 @@ export default {
 		updateSummary(summary) {
 			this.newSummary = summary
 			this.summarySaved = false
+		},
+
+		/**
+		 * Cancels an in-progress summary edit without saving it.
+		 */
+		cancelSummaryEdit() {
+			this.newSummary = this.task ? this.task.summary : ''
+			this.summarySaved = true
 		},
 
 		saveSummary(task = this.task) {
