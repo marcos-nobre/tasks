@@ -150,6 +150,9 @@ import Undo from 'vue-material-design-icons/Undo.vue'
 import { vOnClickOutside as ClickOutside } from '@vueuse/components'
 import { mapGetters, mapActions } from 'vuex'
 
+import { getDraggedTaskUris } from '../../utils/taskSelection.js'
+import { claimTaskDragDrop, revealTaskDragItems } from '../../utils/taskDragFeedback.js'
+
 const CD_DURATION = 7
 
 export default {
@@ -309,11 +312,21 @@ export default {
 				return
 			}
 			if (this.calendar.isSharedWithMe) {
-				const taskUri = e.dataTransfer.getData('text/plain')
-				if (taskUri) {
-					const task = this.getTask(taskUri)
-					if (task?.class !== 'PUBLIC') {
+				const taskUris = getDraggedTaskUris(e.dataTransfer)
+				if (taskUris.length > 0) {
+					if (taskUris.some(taskUri => {
+						const task = this.getTask(taskUri)
+						return task && task.class !== 'PUBLIC'
+					})) {
 						return
+					}
+				} else {
+					const taskUri = e.dataTransfer.getData('text/plain')
+					if (taskUri) {
+						const task = this.getTask(taskUri)
+						if (task?.class !== 'PUBLIC') {
+							return
+						}
 					}
 				}
 			}
@@ -351,17 +364,20 @@ export default {
 		 *
 		 * @param {object} e The event object
 		 */
-		dropTask(e) {
+		async dropTask(e) {
 			// Remove all hover classes
 			const calendars = document.querySelectorAll('li.list')
 			calendars.forEach((f) => { f.classList.remove('dnd-hover') })
-			const taskUri = e.dataTransfer.getData('text/uri')
-			if (taskUri) {
+			const taskUris = getDraggedTaskUris(e.dataTransfer)
+			claimTaskDragDrop()
+			for (const taskUri of taskUris) {
 				const task = this.getTask(taskUri)
-				if (task && this.calendar !== task.calendar) {
-					this.moveTask({ task, calendar: this.calendar, parent: undefined })
+				if (task && this.calendar !== task.calendar && !task.calendar.readOnly) {
+					await this.moveTask({ task, calendar: this.calendar, parent: undefined })
 				}
 			}
+			await this.$nextTick()
+			revealTaskDragItems(taskUris)
 		},
 		editCalendar() {
 			this.editing = true

@@ -362,6 +362,7 @@ OC.L10N.register(
     "Weekdays" : "Dias de semana (seg–sex)",
     "Weekend" : "Fim de semana (sáb–dom)",
     "on weekdays" : "de segunda a sexta",
-    "on the {ordinal} weekday of the month" : "no {ordinal} dia de semana do mês"
+    "on the {ordinal} weekday of the month" : "no {ordinal} dia de semana do mês",
+    "_One task being moved_::_{count} tasks being moved_" : ["Uma tarefa sendo movida","{count} tarefas sendo movidas","{count} tarefas sendo movidas"]
 },
 "nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");
