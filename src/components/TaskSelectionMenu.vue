@@ -217,6 +217,12 @@ export default {
 		TrashCanOutline,
 		Undo,
 	},
+	inject: {
+		taskDragSelection: {
+			from: 'taskDragSelection',
+			default: null,
+		},
+	},
 	props: {
 		/**
 		 * The selected tasks
@@ -337,6 +343,21 @@ export default {
 		},
 
 		/**
+		 * Clears the selection in the owning list.
+		 *
+		 * The injected list is preferred over the emitted event, because the
+		 * menu can be unmounted while a bulk action is still running, and
+		 * events of unmounted components are ignored.
+		 */
+		clearSelection() {
+			if (this.taskDragSelection?.clearSelection) {
+				this.taskDragSelection.clearSelection()
+				return
+			}
+			this.$emit('clearSelection')
+		},
+
+		/**
 		 * Runs an action sequentially for all given tasks.
 		 *
 		 * The tasks are captured before the first await, because the selection
@@ -359,7 +380,7 @@ export default {
 				}
 			} finally {
 				this.isRunning = false
-				this.$emit('clearSelection')
+				this.clearSelection()
 			}
 		},
 

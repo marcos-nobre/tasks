@@ -76,6 +76,7 @@ export default {
 				getSelectionCount: () => this.selectedTaskKeys.length,
 				getSelectedElements: () => this.getSelectedElements(),
 				startDrag: (dataTransfer, pointer) => this.startSelectionDrag(dataTransfer, pointer),
+				clearSelection: () => this.clearSelection(),
 			},
 		}
 	},

@@ -53,7 +53,7 @@ const actionNames = [
 
 const payloads = (spy) => spy.mock.calls.map(call => call[1])
 
-const mountMenu = ({ tasks, calendars = [], tags = [], energyEnabled = true } = {}) => {
+const mountMenu = ({ tasks, calendars = [], tags = [], energyEnabled = true, provide = {} } = {}) => {
 	const actions = Object.fromEntries(actionNames.map(name => [name, vi.fn()]))
 	const store = createStore({
 		state: {},
@@ -70,6 +70,7 @@ const mountMenu = ({ tasks, calendars = [], tags = [], energyEnabled = true } = 
 		props: { tasks },
 		global: {
 			plugins: [store],
+			provide,
 			renderStubDefaultSlot: true,
 		},
 	})
@@ -330,6 +331,27 @@ describe('TaskSelectionMenu.vue', () => {
 		const disabled = mountMenu({ tasks: [a], energyEnabled: false })
 		expect(disabled.wrapper.text()).not.toContain('Set effort level')
 		disabled.wrapper.unmount()
+	})
+
+	it('clears the selection through the injected list even after unmounting', async () => {
+		const clearSelection = vi.fn()
+		const a = createTask({ uid: 'a' })
+		const b = createTask({ uid: 'b' })
+		const { wrapper, actions } = mountMenu({
+			tasks: [a, b],
+			provide: {
+				taskDragSelection: { clearSelection },
+			},
+		})
+		// The list can remove the selection while the action is still running,
+		// which unmounts the menu. The selection has to be cleared nevertheless.
+		actions.setPercentComplete.mockImplementation(() => {
+			wrapper.unmount()
+		})
+
+		await wrapper.vm.toggleComplete()
+
+		expect(clearSelection).toHaveBeenCalledTimes(1)
 	})
 
 	it('opens a dialog and clears the selection after applying it', async () => {
