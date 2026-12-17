@@ -583,3 +583,71 @@ describe('store/tasks - setSummary keywords', () => {
 		expect(task.energy).toBe(2)
 	})
 })
+
+describe('store/tasks - setTaskParent', () => {
+	const createParentContext = (tasks) => {
+		const byUid = new Map(tasks.map(task => [task.uid, task]))
+		const context = createContext()
+		context.getters = {
+			getParentTask: (task) => tasks.find(search => search.uid === task.related) || null,
+			getTaskByUid: (uid) => byUid.get(uid) || null,
+		}
+		return context
+	}
+
+	it('refuses to make a task a subtask of itself', async () => {
+		const task = new Task(loadICS('vcalendars/vcalendar-default'), createCalendar())
+		const context = createParentContext([task])
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+		await actions.setTaskParent(context, { task, parent: task })
+
+		expect(warn).toHaveBeenCalled()
+		warn.mockRestore()
+		expect(task.related).toBeNull()
+		expect(context.commit).not.toHaveBeenCalled()
+		expect(context.dispatch).not.toHaveBeenCalled()
+	})
+
+	it('refuses to make a task a subtask of one of its descendants', async () => {
+		const parent = new Task(loadICS('vcalendars/vcalendar-default'), createCalendar())
+		const child = new Task(loadICS('vcalendars/vcalendar-due-2019'), createCalendar())
+		child.related = parent.uid
+		const context = createParentContext([parent, child])
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+		await actions.setTaskParent(context, { task: parent, parent: child })
+
+		expect(warn).toHaveBeenCalled()
+		warn.mockRestore()
+		expect(parent.related).toBeNull()
+		expect(context.commit).not.toHaveBeenCalled()
+		expect(context.dispatch).not.toHaveBeenCalled()
+	})
+
+	it('moves a task below a task outside of its subtree', async () => {
+		const parent = new Task(loadICS('vcalendars/vcalendar-default'), createCalendar())
+		const child = new Task(loadICS('vcalendars/vcalendar-due-2019'), createCalendar())
+		const context = createParentContext([parent, child])
+
+		await actions.setTaskParent(context, { task: child, parent })
+
+		expect(child.related).toBe(parent.uid)
+		expect(parent.subTasks[child.uid]).toBe(child)
+		expect(context.dispatch).toHaveBeenCalledWith('updateTask', child)
+	})
+
+	it('clears the parent when no parent is given', async () => {
+		const parent = new Task(loadICS('vcalendars/vcalendar-default'), createCalendar())
+		const child = new Task(loadICS('vcalendars/vcalendar-due-2019'), createCalendar())
+		child.related = parent.uid
+		parent.subTasks[child.uid] = child
+		const context = createParentContext([parent, child])
+
+		await actions.setTaskParent(context, { task: child, parent: null })
+
+		expect(child.related).toBeNull()
+		expect(context.commit).toHaveBeenCalledWith('deleteTaskFromParent', { task: child, parent })
+		expect(context.dispatch).toHaveBeenCalledWith('updateTask', child)
+	})
+})

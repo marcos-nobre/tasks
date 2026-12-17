@@ -23,7 +23,7 @@
 
 import { Calendar } from './calendars.js'
 import { findVTODObyUid } from './cdav-requests.js'
-import { isParentInList, isTaskToday, momentToICALTime, parseString } from './storeHelper.js'
+import { isParentInList, isTaskSelfOrDescendant, isTaskToday, momentToICALTime, parseString } from './storeHelper.js'
 import { applyRecurrenceRuleToTask, getDefaultRecurrenceRuleObject } from '../models/recurrenceRule.js'
 import SyncStatus from '../models/syncStatus.js'
 import Task from '../models/task.js'
@@ -463,7 +463,8 @@ const mutations = {
 	 * @param {Task} data.parent The parent task
 	 */
 	addTaskToParent(state, { task, parent }) {
-		if (task.related && parent) {
+		// A task must never be its own subtask.
+		if (task.related && parent && task !== parent && task.uid !== parent.uid) {
 			parent.subTasks[task.uid] = task
 		}
 	},
@@ -1844,6 +1845,12 @@ const actions = {
 	 */
 	async setTaskParent(context, { task, parent }) {
 		const parentId = parent ? parent.uid : null
+		// Never link a task to itself or to one of its descendants, this would
+		// create a cycle in the subtask tree.
+		if (parent && isTaskSelfOrDescendant(task, parent, context.getters.getTaskByUid)) {
+			console.warn('Refusing to make a task a subtask of itself', task.summary, parent.summary)
+			return
+		}
 		// Only update the parent in case it differs from the current one.
 		if (task.related !== parentId) {
 			// Remove the task from the old parents subtask list

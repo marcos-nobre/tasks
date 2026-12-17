@@ -113,6 +113,18 @@ SUMMARY:Test 1
 RELATED-TO:255ce6ca-fbae-4263-89c5-5743f8456b22
 END:VTODO
 END:VCALENDAR`,
+		'vcalendars/vcalendar-related-to-self': `BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nextcloud Tasks 0.18.2
+BEGIN:VTODO
+CREATED:20181119T183919
+DTSTAMP:20190918T095816
+LAST-MODIFIED:20190918T095816
+UID:related-to-self-1
+SUMMARY:Task related to itself
+RELATED-TO:related-to-self-1
+END:VTODO
+END:VCALENDAR`,
 		'vcalendars/vcalendar-sortOrder1': `BEGIN:VCALENDAR
 VERSION:2.0
 PRODID:-//Nextcloud Tasks 0.11.3

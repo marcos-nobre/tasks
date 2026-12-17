@@ -38,7 +38,7 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 
 <script>
 import Task from '../models/task.js'
-import { sort } from '../store/storeHelper.js'
+import { isTaskSelfOrDescendant, sort } from '../store/storeHelper.js'
 import { updateSelection } from '../utils/taskSelection.js'
 import { computeGroupDropOrder, computeSortOrderChanges } from '../utils/taskReorder.js'
 import { setDragSession, getDragSession, clearDragSession } from '../utils/taskDragSession.js'
@@ -95,6 +95,7 @@ export default {
 		...mapGetters({
 			getCalendar: 'getCalendarById',
 			getTask: 'getTaskByUri',
+			getTaskByUid: 'getTaskByUid',
 			sortOrder: 'sortOrder',
 			sortDirection: 'sortDirection',
 			searchQuery: 'searchQuery',
@@ -677,7 +678,8 @@ export default {
 		 * We check here if drop onto the target is allowed.
 		 *
 		 * Dropping tasks with class not PUBLIC onto calendars shared with me
-		 * is forbidden.
+		 * is forbidden. Dropping a task onto itself or one of its descendants
+		 * is forbidden as well, it would create a cycle in the subtask tree.
 		 *
 		 * @param {object} $event The event which caused the move
 		 * @return {boolean} If the drop is allowed
@@ -703,10 +705,15 @@ export default {
 			if (calendarAttribute) {
 				calendar = this.getCalendar(calendarAttribute.value)
 			}
-			if (!calendar) {
-				const parentAttribute = $event.to?.attributes?.['task-id']
-				if (parentAttribute) {
-					const parent = this.getTask(parentAttribute.value)
+			const parentAttribute = $event.to?.attributes?.['task-id']
+			if (parentAttribute) {
+				const parent = this.getTask(parentAttribute.value)
+				// Dropping a task onto itself or onto one of its descendants would
+				// create a cycle in the subtask tree.
+				if (parent && tasks.some(task => task && isTaskSelfOrDescendant(task, parent, this.getTaskByUid))) {
+					return false
+				}
+				if (!calendar) {
 					// If we move to a parent task, the calendar has to be the parents calendar.
 					calendar = parent?.calendar
 				}

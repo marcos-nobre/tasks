@@ -71,16 +71,21 @@ function isTaskInList(task, listId, checkSubtasks = true) {
  * @param {object} task The task to check
  * @param {Function} testFunction The function to apply on the task
  * @param {boolean} checkSubtasks Whether to check subtasks
+ * @param {Set<object>} [visited] Tasks already visited, to stop on cyclic subtask trees
  * @return {boolean}
  */
-function testTask(task, testFunction, checkSubtasks = false) {
+function testTask(task, testFunction, checkSubtasks = false, visited = new Set()) {
+	if (!task || visited.has(task)) {
+		return false
+	}
+	visited.add(task)
 	if (!task.closed && testFunction(task)) {
 		return true
 	}
 	if (checkSubtasks) {
 		for (const key in task.subTasks) {
 			const subTask = task.subTasks[key]
-			if (testTask(subTask, testFunction, checkSubtasks)) {
+			if (testTask(subTask, testFunction, checkSubtasks, visited)) {
 				return true
 			}
 		}
@@ -215,6 +220,70 @@ function isParentInList(task, tasks) {
 	return Object.values(tasks).some(t => {
 		return t.uid === task.related
 	})
+}
+
+/**
+ * Checks whether the candidate is the task itself or one of its descendants.
+ * A task that became a subtask of itself (or of a descendant) would create
+ * a cycle in the subtask tree.
+ *
+ * @param {Task} task The task which would be moved
+ * @param {Task} candidate The task which would become the new parent
+ * @param {Function} getTaskByUid Getter resolving a task uid to a task
+ * @return {boolean}
+ */
+function isTaskSelfOrDescendant(task, candidate, getTaskByUid) {
+	const seen = new Set()
+	let current = candidate
+	while (current) {
+		if (seen.has(current)) {
+			return false
+		}
+		seen.add(current)
+		if (current === task || current.uid === task.uid) {
+			return true
+		}
+		current = current.related ? getTaskByUid(current.related) : null
+	}
+	return false
+}
+
+/**
+ * Breaks cycles in the parent (related-to) links of the given tasks.
+ *
+ * Only the in-memory model is changed, the VTODO data is left untouched.
+ * The task which closes a cycle is detached from its parent and becomes
+ * a root task.
+ *
+ * @param {Array<Task>} tasks The tasks of one calendar
+ * @return {Array<Task>} The tasks whose parent link was cleared
+ */
+function breakRelatedCycles(tasks) {
+	const byUid = new Map()
+	for (const task of tasks) {
+		if (!byUid.has(task.uid)) {
+			byUid.set(task.uid, task)
+		}
+	}
+	const broken = []
+	for (const start of tasks) {
+		const visitedUids = new Set()
+		let current = start
+		while (current) {
+			if (visitedUids.has(current.uid)) {
+				const parent = current.related ? byUid.get(current.related) : null
+				if (parent) {
+					delete parent.subTasks[current.uid]
+				}
+				current._related = null
+				broken.push(current)
+				break
+			}
+			visitedUids.add(current.uid)
+			current = current.related ? byUid.get(current.related) : null
+		}
+	}
+	return broken
 }
 
 /**
@@ -485,14 +554,19 @@ function momentToICALTime(moment, asDate) {
  * @param {Task} task The task to search in
  * @param {string} searchQuery The string to find
  * @param {object} filter The filter to apply to the task
+ * @param {Set<object>} [visited] Tasks already visited, to stop on cyclic subtask trees
  * @return {boolean} If the task matches
  */
-function searchSubTasks(task, searchQuery, filter) {
+function searchSubTasks(task, searchQuery, filter, visited = new Set()) {
+	if (!task || visited.has(task)) {
+		return false
+	}
+	visited.add(task)
 	return Object.values(task.subTasks).some((subTask) => {
 		if (subTask.matches(searchQuery, filter)) {
 			return true
 		}
-		return searchSubTasks(subTask, searchQuery, filter)
+		return searchSubTasks(subTask, searchQuery, filter, visited)
 	})
 }
 
@@ -522,6 +596,8 @@ export {
 	isTaskToday,
 	overdue,
 	isParentInList,
+	isTaskSelfOrDescendant,
+	breakRelatedCycles,
 	sort,
 	momentToICALTime,
 	searchSubTasks,

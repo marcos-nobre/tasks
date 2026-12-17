@@ -421,3 +421,66 @@ describe('TaskDragContainer.vue', () => {
 		expect(elements[2].classList.contains('task-item--drag-hidden')).toBe(false)
 	})
 })
+
+describe('TaskDragContainer.vue - onMove', () => {
+	'use strict'
+
+	const calendar = {
+		url: 'calendar-1/tmp',
+		displayname: 'Calendar 1',
+		id: 'calendar-1',
+	}
+
+	const createDragTask = (vCalendar, file) => {
+		const task = new Task(loadICS(vCalendar), calendar)
+		task.dav = { url: `calendar-1/${file}.ics` }
+		return task
+	}
+
+	const createOnMoveStore = (tasks) => createStore({
+		modules: {
+			tasks: {
+				getters: {
+					sortOrder: () => 'manual',
+					sortDirection: () => false,
+					searchQuery: () => '',
+					getCalendarById: () => () => null,
+					getTaskByUri: () => (uri) => tasks.find(task => task.uri === uri) || null,
+					getTaskByUid: () => (uid) => tasks.find(task => task.uid === uid) || null,
+				},
+			},
+		},
+	})
+
+	const moveEvent = (dragged, target) => ({
+		dragged: { dataset: {}, attributes: { 'task-id': { value: dragged.uri } } },
+		to: { attributes: { 'task-id': { value: target.uri } } },
+	})
+
+	it('refuses to drop a task onto itself or one of its descendants', () => {
+		const parent = createDragTask('vcalendars/vcalendar-default', 'parent')
+		const child = createDragTask('vcalendars/vcalendar-due-2019', 'child')
+		child.related = parent.uid
+		const tasks = [parent, child]
+		const store = createOnMoveStore(tasks)
+		const wrapper = shallowMount(TaskDragContainer, {
+			global: {
+				plugins: [store, router],
+			},
+			props: {
+				tasks,
+			},
+		})
+
+		// Dropping a task onto itself is refused
+		expect(wrapper.vm.onMove(moveEvent(parent, parent))).toBe(false)
+		// Dropping a task onto one of its descendants is refused
+		expect(wrapper.vm.onMove(moveEvent(parent, child))).toBe(false)
+		// Dropping a task onto itself as a subtask is refused
+		expect(wrapper.vm.onMove(moveEvent(child, child))).toBe(false)
+		// Dropping a task onto another task is allowed
+		expect(wrapper.vm.onMove(moveEvent(child, parent))).toBe(true)
+
+		wrapper.unmount()
+	})
+})
