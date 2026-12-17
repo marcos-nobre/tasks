@@ -33,11 +33,19 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 			<TaskBody :task="element"
 				:collection-string="collectionString" />
 		</template>
+		<template #footer>
+			<Teleport to="body">
+				<TaskSelectionMenu v-if="showSelectionMenu"
+					:tasks="selectedTasks"
+					@clear-selection="clearSelection" />
+			</Teleport>
+		</template>
 	</Sortable>
 </template>
 
 <script>
 import Task from '../models/task.js'
+import TaskSelectionMenu from './TaskSelectionMenu.vue'
 import { isTaskSelfOrDescendant, sort } from '../store/storeHelper.js'
 import { updateSelection } from '../utils/taskSelection.js'
 import { computeGroupDropOrder, computeSortOrderChanges } from '../utils/taskReorder.js'
@@ -58,6 +66,7 @@ export default {
 	name: 'TaskDragContainer',
 	components: {
 		Sortable,
+		TaskSelectionMenu,
 	},
 	provide() {
 		return {
@@ -67,6 +76,7 @@ export default {
 				getSelectionCount: () => this.selectedTaskKeys.length,
 				getSelectedElements: () => this.getSelectedElements(),
 				startDrag: (dataTransfer, pointer) => this.startSelectionDrag(dataTransfer, pointer),
+				clearSelection: () => this.clearSelection(),
 			},
 		}
 	},
@@ -103,6 +113,30 @@ export default {
 
 		sortedTasks() {
 			return sort([...this.tasks], this.sortOrder, this.sortDirection)
+		},
+
+		/**
+		 * The tasks of this list which are currently selected.
+		 *
+		 * The DOM based visibility filter of getSelectedTasks() is only
+		 * available after mounting, so the selection stays empty before.
+		 *
+		 * @return {Array<Task>} The selected tasks
+		 */
+		selectedTasks() {
+			if (this.selectedTaskKeys.length === 0 || !this.$el) {
+				return []
+			}
+			return this.getSelectedTasks()
+		},
+
+		/**
+		 * Whether the bulk action menu is shown for the selection.
+		 *
+		 * @return {boolean} If the menu should be shown
+		 */
+		showSelectionMenu() {
+			return this.selectedTaskKeys.length >= 2 && this.selectedTasks.length >= 2
 		},
 	},
 	watch: {
@@ -271,9 +305,14 @@ export default {
 		 * @param {object} event The keydown event
 		 */
 		onDocumentKeydown(event) {
-			if (event.key === 'Escape' && this.selectedTaskKeys.length > 0) {
-				this.clearSelection()
+			if (event.key !== 'Escape' || this.selectedTaskKeys.length === 0) {
+				return
 			}
+			// Escape merely closes an open dialog, so keep the selection.
+			if (document.querySelector('.modal-mask')) {
+				return
+			}
+			this.clearSelection()
 		},
 
 		/**
@@ -283,6 +322,11 @@ export default {
 		 */
 		onDocumentMouseDown(event) {
 			if (this.selectedTaskKeys.length === 0) {
+				return
+			}
+			// Keep the selection when interacting with the bulk action menu,
+			// its dialogs or its popovers and select dropdowns.
+			if (event.target?.closest?.('[data-tasks-selection-menu], .v-popper__popper, .vs__dropdown-menu, .dp__outer_menu_wrap, .modal-mask')) {
 				return
 			}
 			// Keep the selection only when one of the task items of this list was clicked.
