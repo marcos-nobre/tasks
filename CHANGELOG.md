@@ -1,3 +1,8 @@
+## 0.19.0 - 2026-12-17
+
+### Added
+- Floating bulk action menu for selected tasks: complete/reopen, set due date, tags, move to list, delete, importance, pin, remove due date, effort level and duplicate (with pt_BR translations)
+
 ## 0.18.2 - 2026-12-16
 
 ### Fixed
