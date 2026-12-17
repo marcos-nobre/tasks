@@ -395,7 +395,10 @@ const mutations = {
 	 * @param {Calendar} calendar The calendar to delete
 	 */
 	deleteCalendar(state, calendar) {
-		state.calendars.splice(state.calendars.indexOf(calendar), 1)
+		const index = state.calendars.indexOf(calendar)
+		if (index !== -1) {
+			state.calendars.splice(index, 1)
+		}
 	},
 
 	addTrashBin(state, { trashBin }) {
@@ -817,8 +820,10 @@ const actions = {
 		try {
 			const response = await findVTODObyState(calendar, completed, related)
 			if (response) {
-				// If we loaded completed tasks, note that.
-				if (completed) {
+				// If we loaded completed tasks, note that. A query restricted to the
+				// subtasks of a single parent task does not load the completed tasks
+				// of the whole calendar, so the calendar flag must stay untouched.
+				if (completed && !related) {
 					calendar.loadedCompleted = true
 				}
 				// We don't want to lose the url information
@@ -890,9 +895,13 @@ const actions = {
 			}
 		} catch (error) {
 			// unrecoverable error, if no tasks were loaded,
-			// remove the calendar
+			// remove the calendar. A failed query for the subtasks of a single
+			// parent task must keep the calendar; callers notice the failure
+			// because loadedCompleted stays false.
 			// TODO: create a failed calendar state and show that there was an issue?
-			context.commit('deleteCalendar', calendar)
+			if (!related) {
+				context.commit('deleteCalendar', calendar)
+			}
 			console.error(error)
 		}
 	},
