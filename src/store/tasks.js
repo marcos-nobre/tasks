@@ -35,6 +35,7 @@ import moment from '@nextcloud/moment'
 
 import ICAL from 'ical.js'
 import { randomUUID } from '../utils/crypto.js'
+import { computeSubtaskCompletion } from '../utils/subtaskCompletion.js'
 import { parseTaskKeywords } from '../utils/taskKeywords.js'
 
 /**
@@ -79,6 +80,24 @@ function cloneTimeWithoutTimezone(time, isDate = null) {
 		second,
 		isDate: isDate !== null ? isDate : time.isDate,
 	})
+}
+
+/**
+ * Checks whether a task already has the given completion percentage and a
+ * matching completed state, so setting the percentage would change nothing.
+ *
+ * @param {Task} task The task to check
+ * @param {number} complete The target completion percentage
+ * @return {boolean} Whether the task already is in that completion state
+ */
+function hasCompletionState(task, complete) {
+	if (Number(task.complete) !== complete) {
+		return false
+	}
+	if (complete === 100) {
+		return task.completed && task.status === 'COMPLETED'
+	}
+	return !task.completed
 }
 
 const state = {
@@ -981,13 +1000,6 @@ const actions = {
 		}
 		if (taskData.related) {
 			task.related = taskData.related
-			// Check that parent task is not completed, uncomplete if necessary.
-			if (task.complete !== 100) {
-				const parent = context.getters.getParentTask(task)
-				if (parent && parent.completed) {
-					await context.dispatch('setPercentComplete', { task: parent, complete: 0 })
-				}
-			}
 		}
 		if (keywords.recurrenceRule) {
 			applyRecurrenceRuleToTask(task, keywords.recurrenceRule)
@@ -1003,6 +1015,11 @@ const actions = {
 			context.commit('addTaskToCalendar', task)
 			const parent = context.getters.getTaskByUid(task.related)
 			context.commit('addTaskToParent', { task, parent })
+			if (parent) {
+				// Adding a subtask changes the parent's completion percentage and
+				// reopens a completed parent when the new subtask is still open.
+				await context.dispatch('recalculateSubtaskPercentComplete', { task: parent })
+			}
 			await context.dispatch('checkEnergyLimit', task)
 
 			return task
@@ -1025,6 +1042,7 @@ const actions = {
 		const task = payload && payload.task ? payload.task : payload
 		const calendar = payload && payload.calendar ? payload.calendar : (task ? task.calendar : null)
 		const parent = payload && Object.prototype.hasOwnProperty.call(payload, 'parent') ? payload.parent : null
+		const skipParentSync = payload && Object.prototype.hasOwnProperty.call(payload, 'skipParentSync') ? payload.skipParentSync : false
 
 		// Don't try to duplicate non-existing tasks
 		if (!task) {
@@ -1079,8 +1097,23 @@ const actions = {
 
 		// Duplicate subtasks recursively, attaching them to the new parent
 		await Promise.all(Object.values(task.subTasks).map(async (subTask) => {
-			await context.dispatch('duplicateTask', { task: subTask, calendar, parent: newTask })
+			await context.dispatch('duplicateTask', { task: subTask, calendar, parent: newTask, skipParentSync: true })
 		}))
+
+		// The duplicated subtasks are attached now and all of them are known
+		// locally, so the duplicate derives its completion percentage from them.
+		newTask.loadedCompleted = true
+		if (Object.keys(newTask.subTasks).length > 0) {
+			await context.dispatch('recalculateSubtaskPercentComplete', { task: newTask, propagateParent: false })
+		}
+		// Only the outermost call recalculates the existing parent the duplicate
+		// was attached to; nested calls attach to the duplicate handled above.
+		if (!skipParentSync) {
+			const existingParent = context.getters.getTaskByUid(newTask.related)
+			if (existingParent && existingParent !== newTask) {
+				await context.dispatch('recalculateSubtaskPercentComplete', { task: existingParent })
+			}
+		}
 
 		return newTask
 	},
@@ -1092,8 +1125,9 @@ const actions = {
 	 * @param {object} data Destructuring object
 	 * @param {Task} data.task The task to delete
 	 * @param {boolean} [data.dav] Trigger a dav deletion
+	 * @param {boolean} [data.skipParentSync] Do not update the parent task after deleting
 	 */
-	async deleteTask(context, { task, dav = true }) {
+	async deleteTask(context, { task, dav = true, skipParentSync = false }) {
 		// Don't try to delete tasks in read-only calendars
 		if (task.calendar.readOnly) {
 			return
@@ -1108,8 +1142,10 @@ const actions = {
 
 		/**
 		 * Deletes a task from the store
+		 *
+		 * @return {Promise}
 		 */
-		function deleteTaskFromStore() {
+		async function deleteTaskFromStore() {
 			context.commit('deleteTask', task)
 			const parent = context.getters.getTaskByUid(task.related)
 			context.commit('deleteTaskFromParent', { task, parent })
@@ -1121,23 +1157,27 @@ const actions = {
 				clearInterval(context.state.deleteInterval)
 				context.state.deleteInterval = null
 			}
+			if (!skipParentSync && parent) {
+				// Removing a subtask changes the completion percentage of its parent.
+				await context.dispatch('recalculateSubtaskPercentComplete', { task: parent })
+			}
 		}
 		// Delete all subtasks first
 		await Promise.all(Object.values(task.subTasks).map(async (subTask) => {
-			await context.dispatch('deleteTask', { task: subTask, dav: true })
+			await context.dispatch('deleteTask', { task: subTask, dav: true, skipParentSync: true })
 		}))
 		// Only local delete if the task does not exist on the server
 		if (task.dav && dav) {
 			await task.dav.delete()
 				.then(() => {
-					deleteTaskFromStore()
+					return deleteTaskFromStore()
 				})
 				.catch((error) => {
 					console.debug(error)
 					task.syncStatus = new SyncStatus('error', t('tasks', 'Could not delete the task.'))
 				})
 		} else {
-			deleteTaskFromStore()
+			await deleteTaskFromStore()
 		}
 	},
 
@@ -1198,13 +1238,6 @@ const actions = {
 	 * @return {Promise}
 	 */
 	async updateTask(context, task) {
-		// If an update is currently running, we schedule another one an return
-		if (task.updateRunning) {
-			task.updateScheduled = true
-			return
-		}
-		task.updateRunning = true
-		task.updateScheduled = false
 		// Don't try to update tasks in read-only calendars
 		if (task.calendar.readOnly) {
 			return
@@ -1213,6 +1246,13 @@ const actions = {
 		if (task.calendar.isSharedWithMe && task.class !== 'PUBLIC') {
 			return
 		}
+		// If an update is currently running, we schedule another one an return
+		if (task.updateRunning) {
+			task.updateScheduled = true
+			return
+		}
+		task.updateRunning = true
+		task.updateScheduled = false
 
 		const vCalendar = ICAL.stringify(task.jCal)
 
@@ -1341,7 +1381,7 @@ const actions = {
 			return
 		}
 		if (task.completed) {
-			await context.dispatch('setPercentComplete', { task, complete: 0 })
+			await context.dispatch('setPercentComplete', { task, complete: 0, reopenSubtasks: true })
 		} else {
 			await context.dispatch('setPercentComplete', { task, complete: 100 })
 		}
@@ -1351,23 +1391,38 @@ const actions = {
 	 * Sets the percent complete property of a task
 	 *
 	 * @param {object} context The store context
-	 * @param {Task} task The task to update
+	 * @param {object} data Destructuring object
+	 * @param {Task} data.task The task to update
+	 * @param {number} data.complete The completion percentage
+	 * @param {boolean} [data.propagateParent] Whether to update the parent task afterwards
+	 * @param {boolean} [data.reopenSubtasks] Whether to reopen all subtasks (user unmarking the task)
+	 * @param {Array<string>} [data.syncChain] Uids already updated while propagating upwards
 	 */
-	async setPercentComplete(context, { task, complete }) {
-		if (complete === task.complete) {
+	async setPercentComplete(context, { task, complete, propagateParent = true, reopenSubtasks = false, syncChain = [] }) {
+		complete = Number(complete)
+		if (hasCompletionState(task, complete)) {
 			return
 		}
 		if (complete < 100) {
-			// uncomplete the parent task
-			const parent = context.getters.getParentTask(task)
-			if (parent && parent.closed) {
-				await context.dispatch('setPercentComplete', { task: parent, complete: 0 })
+			if (reopenSubtasks && complete === 0) {
+				// Reopen all non-cancelled subtasks, mirroring how completing a task
+				// completes its subtasks.
+				await Promise.all(Object.values(task.subTasks || {}).map(async (subTask) => {
+					if (subTask.status !== 'CANCELLED' && (subTask.complete !== 0 || subTask.completed)) {
+						await context.dispatch('setPercentComplete', {
+							task: subTask,
+							complete: 0,
+							reopenSubtasks: true,
+							propagateParent: false,
+						})
+					}
+				}))
 			}
 		} else {
 			// complete all sub tasks
-			await Promise.all(Object.values(task.subTasks).map(async (subTask) => {
+			await Promise.all(Object.values(task.subTasks || {}).map(async (subTask) => {
 				if (!subTask.closed) {
-					await context.dispatch('setPercentComplete', { task: subTask, complete: 100 })
+					await context.dispatch('setPercentComplete', { task: subTask, complete: 100, propagateParent: false })
 				}
 			}))
 
@@ -1378,7 +1433,82 @@ const actions = {
 			}
 		}
 		context.commit('setComplete', { task, complete })
-		context.dispatch('updateTask', task)
+		// Wait for the save before updating the parent, so a parent query for
+		// completed subtasks sees the new state on the server.
+		await context.dispatch('updateTask', task)
+		if (propagateParent) {
+			await context.dispatch('syncParentPercentComplete', { task, syncChain })
+		}
+	},
+
+	/**
+	 * Updates the completion percentage of the parent task of a task.
+	 *
+	 * @param {object} context The store context
+	 * @param {object} data Destructuring object
+	 * @param {Task} data.task The task whose parent should be updated
+	 * @param {Array<string>} [data.syncChain] Uids already updated while propagating upwards
+	 */
+	async syncParentPercentComplete(context, { task, syncChain = [] }) {
+		const parent = context.getters.getParentTask(task)
+		if (!parent || parent === task) {
+			return
+		}
+		// Never rewrite a cancelled task, this would silently uncancel it.
+		if (parent.status === 'CANCELLED') {
+			return
+		}
+		if (syncChain.includes(parent.uid)) {
+			return
+		}
+		await context.dispatch('recalculateSubtaskPercentComplete', {
+			task: parent,
+			syncChain: [...syncChain, task.uid],
+		})
+	},
+
+	/**
+	 * Recalculates the completion percentage of a task from its subtasks and
+	 * persists the value if it changed.
+	 *
+	 * @param {object} context The store context
+	 * @param {object} data Destructuring object
+	 * @param {Task} data.task The task whose completion percentage to recalculate
+	 * @param {Array<string>} [data.syncChain] Uids already updated while propagating upwards
+	 * @param {boolean} [data.propagateParent] Whether to update the parent task afterwards
+	 */
+	async recalculateSubtaskPercentComplete(context, { task, syncChain = [], propagateParent = true }) {
+		if (!task || !task.subTasks) {
+			return
+		}
+		if (task.status === 'CANCELLED' || task.calendar?.readOnly) {
+			return
+		}
+		if (task.calendar?.isSharedWithMe && task.class !== 'PUBLIC') {
+			return
+		}
+		// Recurring tasks are handled by the recurrence logic, do not trigger it
+		// as a side effect of a subtask change.
+		if (task.isRecurring && task.recurrenceRule?.recurrenceRuleValue) {
+			return
+		}
+		// Make sure completed subtasks are known before deriving the percentage.
+		// Loading the completed tasks of the whole calendar covers every task.
+		if (!task.loadedCompleted && !task.calendar?.loadedCompleted) {
+			await context.dispatch('getTasksFromCalendar', {
+				calendar: task.calendar,
+				completed: true,
+				related: task.uid,
+			})
+			if (!task.loadedCompleted) {
+				return
+			}
+		}
+		const complete = computeSubtaskCompletion(task)
+		if (complete === null || hasCompletionState(task, complete)) {
+			return
+		}
+		await context.dispatch('setPercentComplete', { task, complete, propagateParent, syncChain })
 	},
 
 	/**
@@ -1680,9 +1810,12 @@ const actions = {
 	 * Sets the status of a task
 	 *
 	 * @param {object} context The store context
-	 * @param {Task} task The task to update
+	 * @param {object} data Destructuring object
+	 * @param {Task} data.task The task to update
+	 * @param {string|null} data.status The new status
+	 * @param {boolean} [data.syncParent] Whether to update the parent task afterwards
 	 */
-	async setStatus(context, { task, status }) {
+	async setStatus(context, { task, status, syncParent = true }) {
 		// check status to comply with RFC5545 values
 		status = (['NEEDS-ACTION', 'COMPLETED', 'IN-PROCESS', 'CANCELLED'].indexOf(status) > -1) ? status : null
 		if (status !== 'CANCELLED' && !task.completed) {
@@ -1692,15 +1825,28 @@ const actions = {
 				await context.dispatch('setStatus', { task: parent, status: 'IN-PROCESS' })
 			}
 		} else {
-			// set all open subtasks to cancelled
-			await Promise.all(Object.values(task.subTasks).map(async (subTask) => {
+			// set all open subtasks to cancelled. Do not update the parent while
+			// cancelling its subtasks, it gets cancelled itself right after.
+			await Promise.all(Object.values(task.subTasks || {}).map(async (subTask) => {
 				if (!subTask.closed) {
-					await context.dispatch('setStatus', { task: subTask, status: 'CANCELLED' })
+					await context.dispatch('setStatus', { task: subTask, status: 'CANCELLED', syncParent: false })
+				}
+			}))
+		}
+		if (status === 'COMPLETED') {
+			// Completing a task also completes its open subtasks, matching the
+			// completion percentage cascade.
+			await Promise.all(Object.values(task.subTasks || {}).map(async (subTask) => {
+				if (!subTask.closed) {
+					await context.dispatch('setPercentComplete', { task: subTask, complete: 100, propagateParent: false })
 				}
 			}))
 		}
 		context.commit('setStatus', { task, status })
-		context.dispatch('updateTask', task)
+		await context.dispatch('updateTask', task)
+		if (syncParent) {
+			await context.dispatch('syncParentPercentComplete', { task })
+		}
 	},
 
 	/**
@@ -1748,8 +1894,23 @@ const actions = {
 	 * @param {Task} task The task to update
 	 */
 	async setCompletedDate(context, { task, completedDate }) {
+		const previousCompletedDate = task.completedDate
 		context.commit('setCompletedDate', { task, completedDate })
-		context.dispatch('updateTask', task)
+		// The mutation ignores completion dates in the future, so only complete
+		// the subtasks when the date was actually applied.
+		const dateApplied = !completedDate || task.completedDate !== previousCompletedDate
+		if (dateApplied && completedDate && task.completed) {
+			// Setting the completed date completes the task, so complete its open
+			// subtasks as well.
+			const openSubtasks = Object.values(task.subTasks || {}).filter(subTask => !subTask.closed)
+			if (openSubtasks.length > 0) {
+				await Promise.all(openSubtasks.map(async (subTask) => {
+					await context.dispatch('setPercentComplete', { task: subTask, complete: 100, propagateParent: false })
+				}))
+			}
+		}
+		await context.dispatch('updateTask', task)
+		await context.dispatch('syncParentPercentComplete', { task })
 	},
 
 	/**
@@ -1863,11 +2024,18 @@ const actions = {
 				parent.subTasks[task.uid] = task
 				// If the parent is completed, we complete the task
 				if (parent.completed) {
-					await context.dispatch('setPercentComplete', { task, complete: 100 })
+					await context.dispatch('setPercentComplete', { task, complete: 100, propagateParent: false })
 				}
 			}
 			// We have to send an update.
 			await context.dispatch('updateTask', task)
+			// The subtask lists changed, so both parents get a new completion percentage.
+			if (oldParent && oldParent !== parent) {
+				await context.dispatch('recalculateSubtaskPercentComplete', { task: oldParent })
+			}
+			if (parent) {
+				await context.dispatch('recalculateSubtaskPercentComplete', { task: parent })
+			}
 		}
 	},
 
