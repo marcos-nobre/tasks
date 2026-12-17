@@ -50,11 +50,18 @@ export function isSubtaskDone(subTask) {
 }
 
 /**
+ * Highest percentage derived from subtasks. A task is completed at 100 %, so
+ * the derived value stops at 99 % to keep the final check an explicit action
+ * of the user.
+ */
+export const MAX_SUBTASK_COMPLETE = 99
+
+/**
  * Computes the completion percentage of a task from its direct subtasks.
  * Returns null when the task has no counted subtasks.
  *
  * @param {object} task The parent task
- * @return {number|null} The completion percentage (0-100) or null
+ * @return {number|null} The completion percentage (0-99) or null
  */
 export function computeSubtaskCompletion(task) {
 	const subTasks = getCountedSubtasks(task)
@@ -62,5 +69,5 @@ export function computeSubtaskCompletion(task) {
 		return null
 	}
 	const done = subTasks.filter(isSubtaskDone).length
-	return Math.round(done / subTasks.length * 100)
+	return Math.min(MAX_SUBTASK_COMPLETE, Math.round(done / subTasks.length * 100))
 }

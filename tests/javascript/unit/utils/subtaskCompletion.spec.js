@@ -1,4 +1,4 @@
-import { computeSubtaskCompletion, getCountedSubtasks, hasSubtasks, isSubtaskDone } from '../../../../src/utils/subtaskCompletion.js'
+import { computeSubtaskCompletion, getCountedSubtasks, hasSubtasks, isSubtaskDone, MAX_SUBTASK_COMPLETE } from '../../../../src/utils/subtaskCompletion.js'
 
 import { describe, expect, it } from 'vitest'
 
@@ -42,9 +42,16 @@ describe('utils/subtaskCompletion.js', () => {
 			expect(computeSubtaskCompletion(createParent([
 				createSubtask('a'), createSubtask('b'),
 			]))).toBe(0)
+		})
+
+		it('caps the percentage at 99 so the task is not completed automatically', () => {
+			expect(MAX_SUBTASK_COMPLETE).toBe(99)
 			expect(computeSubtaskCompletion(createParent([
 				doneSubtask('a'), doneSubtask('b'),
-			]))).toBe(100)
+			]))).toBe(99)
+			expect(computeSubtaskCompletion(createParent([
+				doneSubtask('a'), doneSubtask('b'), doneSubtask('c'),
+			]))).toBe(99)
 		})
 
 		it('counts a subtask as done when it is closed', () => {
@@ -59,7 +66,7 @@ describe('utils/subtaskCompletion.js', () => {
 
 			expect(computeSubtaskCompletion(createParent([
 				doneSubtask('a'), cancelled,
-			]))).toBe(100)
+			]))).toBe(99)
 			expect(computeSubtaskCompletion(createParent([
 				doneSubtask('a'), createSubtask('b'), cancelled,
 			]))).toBe(50)
@@ -73,7 +80,7 @@ describe('utils/subtaskCompletion.js', () => {
 			parent.subTasks.parent = parent
 
 			expect(getCountedSubtasks(parent)).toHaveLength(1)
-			expect(computeSubtaskCompletion(parent)).toBe(100)
+			expect(computeSubtaskCompletion(parent)).toBe(99)
 		})
 	})
 

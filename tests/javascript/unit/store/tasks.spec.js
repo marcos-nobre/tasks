@@ -771,6 +771,12 @@ describe('store/tasks - subtask percent complete', () => {
 		expect(parent.complete).toBe(75)
 
 		await actions.toggleCompleted(context, children[3])
+		// The derived value stops at 99 %, completing the task is up to the user
+		expect(parent.complete).toBe(99)
+		expect(parent.completed).toBe(false)
+		expect(parent.status).toBe('IN-PROCESS')
+
+		await actions.toggleCompleted(context, parent)
 		expect(parent.complete).toBe(100)
 		expect(parent.completed).toBe(true)
 		expect(parent.status).toBe('COMPLETED')
@@ -863,8 +869,21 @@ describe('store/tasks - subtask percent complete', () => {
 		await actions.setStatus(context, { task: open, status: 'CANCELLED' })
 
 		expect(open.status).toBe('CANCELLED')
+		expect(parent.complete).toBe(99)
+		expect(parent.completed).toBe(false)
+	})
+
+	it('keeps a completed parent completed when its remaining subtasks are done', async () => {
+		const { context, createParent, addChild } = createSubtaskStoreContext()
+		const parent = createParent({ complete: 100 })
+		const done1 = addChild(parent, { uid: 'done-1', complete: 100 })
+		addChild(parent, { uid: 'done-2', complete: 100 })
+
+		await actions.setStatus(context, { task: done1, status: 'CANCELLED' })
+
 		expect(parent.complete).toBe(100)
 		expect(parent.completed).toBe(true)
+		expect(parent.status).toBe('COMPLETED')
 	})
 
 	it('does not complete a cancelled parent while cancelling its subtasks', async () => {
@@ -1006,8 +1025,16 @@ describe('store/tasks - subtask percent complete', () => {
 		expect(grandParent.complete).toBe(50)
 
 		await actions.toggleCompleted(context, childB)
+		expect(parent.complete).toBe(99)
+		expect(parent.completed).toBe(false)
+		// The parent only counts as done for the grandparent once the user completes it
+		expect(grandParent.complete).toBe(50)
+
+		await actions.toggleCompleted(context, parent)
 		expect(parent.complete).toBe(100)
-		expect(grandParent.complete).toBe(100)
+		expect(parent.completed).toBe(true)
+		expect(grandParent.complete).toBe(99)
+		expect(grandParent.completed).toBe(false)
 	})
 
 	it('stops when the parent is already in the sync chain', async () => {
@@ -1094,8 +1121,8 @@ describe('store/tasks - subtask percent complete', () => {
 		await actions.deleteTask(context, { task: open, dav: true })
 
 		expect(parent.subTasks[open.uid]).toBeUndefined()
-		expect(parent.complete).toBe(100)
-		expect(parent.completed).toBe(true)
+		expect(parent.complete).toBe(99)
+		expect(parent.completed).toBe(false)
 	})
 
 	it('does not recalculate the deleted task when deleting a parent', async () => {

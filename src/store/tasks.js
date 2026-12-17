@@ -35,7 +35,7 @@ import moment from '@nextcloud/moment'
 
 import ICAL from 'ical.js'
 import { randomUUID } from '../utils/crypto.js'
-import { computeSubtaskCompletion } from '../utils/subtaskCompletion.js'
+import { computeSubtaskCompletion, MAX_SUBTASK_COMPLETE } from '../utils/subtaskCompletion.js'
 import { parseTaskKeywords } from '../utils/taskKeywords.js'
 
 /**
@@ -1505,7 +1505,15 @@ const actions = {
 			}
 		}
 		const complete = computeSubtaskCompletion(task)
-		if (complete === null || hasCompletionState(task, complete)) {
+		if (complete === null) {
+			return
+		}
+		// A task completed by the user stays completed while all counted subtasks
+		// are done; the derived value is capped below 100 % to require that check.
+		if (task.completed && complete === MAX_SUBTASK_COMPLETE) {
+			return
+		}
+		if (hasCompletionState(task, complete)) {
 			return
 		}
 		await context.dispatch('setPercentComplete', { task, complete, propagateParent, syncChain })
