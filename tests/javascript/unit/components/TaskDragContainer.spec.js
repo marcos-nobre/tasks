@@ -371,6 +371,87 @@ describe('TaskDragContainer.vue', () => {
 		wrapper.unmount()
 	})
 
+	it('Shows the bulk action menu when at least two tasks are selected.', () => {
+		const items = createTaskItems()
+		const wrapper = shallowMount(TaskDragContainer, {
+			global: {
+				plugins: [store, router],
+			},
+			props: {
+				tasks: items,
+			},
+		})
+		wrapper.vm.$store.commit('setSetting', { type: 'sortOrder', value: 'manual' })
+		wrapper.vm.$store.commit('setSetting', { type: 'sortDirection', value: false })
+		const keys = wrapper.vm.sortedTasks.map(task => task.key)
+
+		wrapper.vm.selectedTaskKeys = [keys[0]]
+		expect(wrapper.vm.showSelectionMenu).toBe(false)
+
+		wrapper.vm.selectedTaskKeys = [keys[2], keys[0]]
+		expect(wrapper.vm.showSelectionMenu).toBe(true)
+		expect(wrapper.vm.selectedTasks.map(task => task.key)).toEqual([keys[0], keys[2]])
+
+		wrapper.unmount()
+	})
+
+	it('Keeps the selection when interacting with the bulk action menu.', () => {
+		const items = createTaskItems()
+		const wrapper = shallowMount(TaskDragContainer, {
+			global: {
+				plugins: [store, router],
+			},
+			props: {
+				tasks: items,
+			},
+		})
+		wrapper.vm.$store.commit('setSetting', { type: 'sortOrder', value: 'manual' })
+		wrapper.vm.$store.commit('setSetting', { type: 'sortDirection', value: false })
+		const keys = wrapper.vm.sortedTasks.map(task => task.key)
+		wrapper.vm.selectedTaskKeys = [keys[0], keys[1]]
+
+		const appendElement = (tag, className = null, attribute = null) => {
+			const element = document.createElement(tag)
+			if (className) {
+				element.classList.add(className)
+			}
+			if (attribute) {
+				element.setAttribute(attribute, '')
+			}
+			document.body.appendChild(element)
+			return element
+		}
+
+		const menu = appendElement('div', null, 'data-tasks-selection-menu')
+		menu.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+		expect(wrapper.vm.selectedTaskKeys).toEqual([keys[0], keys[1]])
+
+		const popper = appendElement('div', 'v-popper__popper')
+		popper.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+		expect(wrapper.vm.selectedTaskKeys).toEqual([keys[0], keys[1]])
+
+		const dropdown = appendElement('div', 'vs__dropdown-menu')
+		dropdown.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+		expect(wrapper.vm.selectedTaskKeys).toEqual([keys[0], keys[1]])
+
+		const modal = appendElement('div', 'modal-mask')
+		modal.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+		expect(wrapper.vm.selectedTaskKeys).toEqual([keys[0], keys[1]])
+
+		// Escape closes the dialog without dropping the selection.
+		document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+		expect(wrapper.vm.selectedTaskKeys).toEqual([keys[0], keys[1]])
+
+		modal.remove()
+		document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+		expect(wrapper.vm.selectedTaskKeys).toEqual([])
+
+		menu.remove()
+		popper.remove()
+		dropdown.remove()
+		wrapper.unmount()
+	})
+
 	it('Checks the drag feedback of the selected task items.', () => {
 		const items = createTaskItems()
 		const wrapper = shallowMount(TaskDragContainer, {
