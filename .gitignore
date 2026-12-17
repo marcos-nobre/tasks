@@ -256,3 +256,4 @@ coverage
 
 css/*
 !css/tasks-icon.css
+graphify-out/*
