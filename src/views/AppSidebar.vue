@@ -211,7 +211,7 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 				<SliderItem v-show="!readOnly || task.complete"
 					:value="task.complete"
 					:property-string="completeString"
-					:read-only="readOnly"
+					:read-only="readOnly || hasSubtasks"
 					:min-value="0"
 					:max-value="100"
 					:color="task.complete > 0 ? '#4271a6' : null"
@@ -339,6 +339,7 @@ import { mapICALAlarmsToAlarmObjects } from '../models/alarm.js'
 import Task from '../models/task.js'
 import { startDateString, dueDateString } from '../utils/dateStrings.js'
 import { formatEnergy } from '../utils/energy.js'
+import { hasSubtasks as taskHasSubtasks } from '../utils/subtaskCompletion.js'
 
 import { subscribe, unsubscribe } from '@nextcloud/event-bus'
 import { translate as t, translatePlural as n } from '@nextcloud/l10n'
@@ -742,6 +743,15 @@ export default {
 				return 'priority--high'
 			}
 			return null
+		},
+		/**
+		 * Whether the task has subtasks. The percent complete of a task with
+		 * subtasks is derived from them, so it must not be edited manually.
+		 *
+		 * @return {boolean}
+		 */
+		hasSubtasks() {
+			return taskHasSubtasks(this.task)
 		},
 		completeString() {
 			return t('tasks', '{percent} % completed', { percent: this.task.complete })

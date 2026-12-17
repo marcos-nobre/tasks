@@ -111,4 +111,25 @@ describe('AppSidebar.vue', () => {
 		expect(wrapper.vm.newSummary).toBe(originalSummary)
 		expect(setSummary).not.toHaveBeenCalled()
 	})
+
+	it('locks the percent slider for tasks with subtasks', async () => {
+		const wrapper = shallowMount(AppSidebar, {
+			global: {
+				plugins: [store, router],
+				renderStubDefaultSlot: true,
+			},
+		})
+		const percentSlider = () => wrapper.findAllComponents({ name: 'SliderItem' })
+			.find(slider => slider.props('maxValue') === 100)
+
+		expect(percentSlider().attributes('read-only')).toBe('false')
+
+		wrapper.vm.task.subTasks.tempSubtask = { uid: 'tempSubtask' }
+		await wrapper.vm.$nextTick()
+		expect(percentSlider().attributes('read-only')).toBe('true')
+
+		delete wrapper.vm.task.subTasks.tempSubtask
+		await wrapper.vm.$nextTick()
+		expect(percentSlider().attributes('read-only')).toBe('false')
+	})
 })
