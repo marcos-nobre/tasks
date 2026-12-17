@@ -49,7 +49,7 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 				:tag-placeholder="t('tasks', 'Add this as a new tag')"
 				:aria-label="t('tasks', 'Select tags')"
 				@update:model-value="setSelectedTags"
-				@tag="addTag">
+				@option:created="rememberTag">
 				<template #no-options>
 					{{ t('tasks', 'No tag available. Create one!') }}
 				</template>
@@ -131,21 +131,18 @@ export default {
 		},
 
 		/**
-		 * Adds a newly created tag to the options and the selection.
+		 * Remembers a newly created tag so it can be picked again later on.
+		 *
+		 * The selection itself is updated by the select through update:model-value.
 		 *
 		 * @param {string} tag The new tag
 		 */
-		addTag(tag) {
+		rememberTag(tag) {
 			const value = typeof tag === 'string' ? tag.trim() : ''
-			if (!value) {
+			if (!value || this.extraOptions.includes(value)) {
 				return
 			}
-			if (!this.extraOptions.includes(value)) {
-				this.extraOptions.push(value)
-			}
-			if (!this.selectedTags.includes(value)) {
-				this.selectedTags.push(value)
-			}
+			this.extraOptions.push(value)
 		},
 
 		/**

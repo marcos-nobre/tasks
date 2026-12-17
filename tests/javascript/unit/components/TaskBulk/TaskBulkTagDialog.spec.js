@@ -20,13 +20,27 @@ const mountDialog = (props = {}) => shallowMount(TaskBulkTagDialog, {
 describe('TaskBulkTagDialog.vue', () => {
 	'use strict'
 
-	it('offers the known tags and newly created ones', () => {
+	it('offers the known tags and remembers newly created ones', () => {
 		const wrapper = mountDialog({ options: ['home', 'work', 'home'] })
 		expect(wrapper.vm.availableOptions).toEqual(['home', 'work'])
 
-		wrapper.vm.addTag(' urgent ')
+		// The select emits option:created for a new tag and update:model-value
+		// with the new selection afterwards.
+		wrapper.vm.rememberTag(' urgent ')
+		wrapper.vm.setSelectedTags(['urgent'])
 		expect(wrapper.vm.availableOptions).toEqual(['home', 'work', 'urgent'])
 		expect(wrapper.vm.selectedTags).toEqual(['urgent'])
+
+		wrapper.vm.apply()
+		expect(wrapper.emitted('apply')[0][0]).toEqual({ tags: ['urgent'], mode: 'add' })
+	})
+
+	it('ignores empty and duplicate created tags', () => {
+		const wrapper = mountDialog({ options: ['home'] })
+		wrapper.vm.rememberTag('  ')
+		wrapper.vm.rememberTag(null)
+		wrapper.vm.rememberTag('home')
+		expect(wrapper.vm.availableOptions).toEqual(['home'])
 	})
 
 	it('emits the selected tags and mode', () => {
