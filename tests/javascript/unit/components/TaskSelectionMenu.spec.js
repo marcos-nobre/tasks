@@ -129,8 +129,8 @@ describe('TaskSelectionMenu.vue', () => {
 		await wrapper.vm.toggleComplete()
 
 		expect(payloads(actions.setPercentComplete)).toEqual([
-			{ task: a, complete: 0 },
-			{ task: b, complete: 0 },
+			{ task: a, complete: 0, reopenSubtasks: true },
+			{ task: b, complete: 0, reopenSubtasks: true },
 		])
 		wrapper.unmount()
 	})
