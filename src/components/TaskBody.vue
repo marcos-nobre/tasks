@@ -94,12 +94,15 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 					<span class="date__short" :class="{ 'date__short--completed': task.completed }">{{ dueDateShort }}</span>
 					<span class="date__long" :class="{ 'date__long--date-only': task.allDay && !task.completed, 'date__long--completed': task.completed }">{{ dueDateLong }}</span>
 				</div>
-				<NcProgressBar v-if="task.complete > 0"
-					type="circular"
-					:value="task.complete"
-					:aria-label="t('tasks', '{complete} % completed', {complete: task.complete})"
-					:title="t('tasks', '{complete} % completed', {complete: task.complete})"
-					:color="task.calendar.color" />
+				<span v-if="task.complete > 0"
+					class="task-progress"
+					:title="t('tasks', '{complete} % completed', {complete: task.complete})">
+					<NcProgressBar type="circular"
+						:value="task.complete"
+						:aria-label="t('tasks', '{complete} % completed', {complete: task.complete})"
+						:color="task.calendar.color" />
+					<span class="task-progress__value" aria-hidden="true">{{ task.complete }}%</span>
+				</span>
 				<Bell v-if="task.alarms.length > 0" :size="20" :title="n('tasks', 'Task has one reminder', 'Task has {n} reminders', task.alarms.length, { n: task.alarms.length })" />
 				<NcActions v-if="task.deleteCountdown === null" class="reactive no-nav" menu-align="right">
 					<NcActionButton v-if="!task.calendar.readOnly"
@@ -1133,6 +1136,18 @@ $breakpoint-mobile: 1024px;
 						overflow: hidden;
 						text-overflow: ellipsis;
 					}
+				}
+
+				.task-progress {
+					display: inline-flex;
+					align-items: center;
+					gap: 4px;
+					margin-inline: 4px;
+					color: var(--color-text-lighter);
+					font-size: 11px;
+					line-height: 14px;
+					font-variant-numeric: tabular-nums;
+					white-space: nowrap;
 				}
 			}
 		}
