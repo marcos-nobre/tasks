@@ -634,13 +634,17 @@ export default {
 				return false
 			}
 			const taskId = this.$route.params.taskId
-			const checkSubtasksOpen = function subtasksOpen(tasks) {
+			const checkSubtasksOpen = function subtasksOpen(tasks, seen = new Set()) {
 				for (const key in tasks) {
 					const task = tasks[key]
+					if (seen.has(task)) {
+						continue
+					}
+					seen.add(task)
 					if (task.uri === taskId) {
 						return true
 					}
-					if (subtasksOpen(task.subTasks)) {
+					if (subtasksOpen(task.subTasks, seen)) {
 						return true
 					}
 				}

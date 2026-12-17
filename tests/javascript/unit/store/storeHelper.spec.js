@@ -1,4 +1,4 @@
-import { sort, parseString, isTaskToday } from '../../../../src/store/storeHelper.js'
+import { breakRelatedCycles, isTaskInList, isTaskSelfOrDescendant, isTaskToday, parseString, sort } from '../../../../src/store/storeHelper.js'
 import Task from '../../../../src/models/task.js'
 
 import { loadICS } from '../../../assets/loadAsset.js'
@@ -92,5 +92,96 @@ describe('storeHelper - parseString', () => {
 		const summary = '#tag1 summary and #tag2 #tag3 more summary #tag4'
 		const result = parseString(summary)
 		expect(result).toEqual({ summary: 'summary and more summary', tags: ['tag1', 'tag2', 'tag3', 'tag4'] })
+	})
+})
+
+describe('storeHelper - cyclic subtasks', () => {
+	'use strict'
+
+	const createTask = (vCalendar) => new Task(loadICS(vCalendar))
+
+	it('stops if a task is its own subtask', () => {
+		const task = createTask('vcalendars/vcalendar-default')
+		task.related = task.uid
+		task.subTasks[task.uid] = task
+
+		expect(() => isTaskInList(task, 'today')).not.toThrow()
+		expect(isTaskInList(task, 'today')).toBe(false)
+		expect(() => isTaskInList(task, 'starred')).not.toThrow()
+		expect(isTaskInList(task, 'starred')).toBe(false)
+	})
+
+	it('stops on a cycle between two tasks and still finds matching subtasks', () => {
+		const taskA = createTask('vcalendars/vcalendar-default')
+		const taskB = createTask('vcalendars/vcalendar-due-2019')
+		taskA.related = taskB.uid
+		taskB.related = taskA.uid
+		taskA.subTasks[taskB.uid] = taskB
+		taskB.subTasks[taskA.uid] = taskA
+		taskB.priority = 1
+
+		expect(() => isTaskInList(taskA, 'starred')).not.toThrow()
+		expect(isTaskInList(taskA, 'starred')).toBe(true)
+	})
+
+	it('breaks a task that is its own parent', () => {
+		const task = createTask('vcalendars/vcalendar-default')
+		task.related = task.uid
+		task.subTasks[task.uid] = task
+
+		const broken = breakRelatedCycles([task])
+
+		expect(broken).toEqual([task])
+		expect(task.related).toBeNull()
+		expect(task.subTasks[task.uid]).toBeUndefined()
+	})
+
+	it('breaks a cycle between two tasks and keeps the remaining link', () => {
+		const taskA = createTask('vcalendars/vcalendar-default')
+		const taskB = createTask('vcalendars/vcalendar-due-2019')
+		taskA.related = taskB.uid
+		taskB.related = taskA.uid
+		taskA.subTasks[taskB.uid] = taskB
+		taskB.subTasks[taskA.uid] = taskA
+
+		const broken = breakRelatedCycles([taskA, taskB])
+
+		expect(broken).toHaveLength(1)
+		expect(taskA.related).toBeNull()
+		expect(taskB.related).toBe(taskA.uid)
+		expect(taskA.subTasks[taskB.uid]).toBe(taskB)
+		expect(taskB.subTasks[taskA.uid]).toBeUndefined()
+	})
+
+	it('leaves a valid subtask chain untouched', () => {
+		const parent = createTask('vcalendars/vcalendar-default')
+		const child = createTask('vcalendars/vcalendar-due-2019')
+		child.related = parent.uid
+		parent.subTasks[child.uid] = child
+
+		expect(breakRelatedCycles([parent, child])).toEqual([])
+		expect(child.related).toBe(parent.uid)
+		expect(parent.subTasks[child.uid]).toBe(child)
+	})
+})
+
+describe('storeHelper - isTaskSelfOrDescendant', () => {
+	'use strict'
+
+	it('detects the task itself and its descendants as new parent', () => {
+		const root = new Task(loadICS('vcalendars/vcalendar-default'))
+		const child = new Task(loadICS('vcalendars/vcalendar-due-2019'))
+		const grandChild = new Task(loadICS('vcalendars/vcalendar-due-2018'))
+		const other = new Task(loadICS('vcalendars/vcalendar-due-2015'))
+		child.related = root.uid
+		grandChild.related = child.uid
+		const byUid = new Map([root, child, grandChild, other].map(task => [task.uid, task]))
+		const getTaskByUid = (uid) => byUid.get(uid) || null
+
+		expect(isTaskSelfOrDescendant(root, root, getTaskByUid)).toBe(true)
+		expect(isTaskSelfOrDescendant(root, child, getTaskByUid)).toBe(true)
+		expect(isTaskSelfOrDescendant(root, grandChild, getTaskByUid)).toBe(true)
+		expect(isTaskSelfOrDescendant(root, other, getTaskByUid)).toBe(false)
+		expect(isTaskSelfOrDescendant(grandChild, root, getTaskByUid)).toBe(false)
 	})
 })
