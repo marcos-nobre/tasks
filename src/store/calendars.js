@@ -35,7 +35,7 @@
 
 import client from '../services/cdav.js'
 import Task from '../models/task.js'
-import { isParentInList, searchSubTasks } from './storeHelper.js'
+import { breakRelatedCycles, isParentInList, searchSubTasks } from './storeHelper.js'
 import { findVTODObyState } from './cdav-requests.js'
 import { detectColor, uidToHexColor } from '../utils/color.js'
 import { mapCDavObjectToCalendarObject } from '../models/calendarObject.js'
@@ -834,7 +834,7 @@ const actions = {
 				tasks.forEach(
 					parent => {
 						const subTasks = tasks.filter(task => {
-							return task.related === parent.uid
+							return task !== parent && task.related === parent.uid
 						})
 
 						// Convert list into an array and remove duplicate
@@ -871,8 +871,21 @@ const actions = {
 					}
 				}
 
+				// Break cycles in the related-to links (a task being its own parent or
+				// an ancestor of itself) and clear the invalid link from the task.
+				const brokenCycles = breakRelatedCycles(tasks)
+				for (const task of brokenCycles) {
+					// The setter removes the related-to property from the VTODO.
+					task.related = null
+					console.warn('Cleared self-referencing related-to link of task', task.summary, task.uid)
+				}
+
 				context.commit('appendTasksToCalendar', { calendar, tasks })
 				context.commit('appendTasks', tasks)
+				for (const task of brokenCycles) {
+					// Persist the repaired task, so other apps see the task without the invalid link.
+					await context.dispatch('updateTask', task)
+				}
 				return tasks
 			}
 		} catch (error) {
