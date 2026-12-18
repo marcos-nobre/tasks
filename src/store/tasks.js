@@ -106,6 +106,8 @@ const state = {
 	filter: {
 		tags: [],
 	},
+	showCompletedSubtasks: true,
+	showUncompletedSubtasks: true,
 	deletedTasks: {},
 	deleteInterval: null,
 }
@@ -341,6 +343,22 @@ const getters = {
 	},
 
 	/**
+	 * Returns whether completed subtasks are shown in the lists
+	 *
+	 * @param {object} state The store data
+	 * @return {boolean} Whether completed subtasks are shown
+	 */
+	showCompletedSubtasks: (state) => state.showCompletedSubtasks,
+
+	/**
+	 * Returns whether uncompleted subtasks are shown in the lists
+	 *
+	 * @param {object} state The store data
+	 * @return {boolean} Whether uncompleted subtasks are shown
+	 */
+	showUncompletedSubtasks: (state) => state.showUncompletedSubtasks,
+
+	/**
 	 * Returns all tags of all tasks
 	 *
 	 * @param {object} state The store data
@@ -542,6 +560,24 @@ const mutations = {
 	 */
 	toggleCompletedSubtasksVisibility(state, task) {
 		task.hideCompletedSubtasks = !task.hideCompletedSubtasks
+	},
+
+	/**
+	 * Toggles whether completed subtasks are shown in the lists
+	 *
+	 * @param {object} state The store data
+	 */
+	toggleShowCompletedSubtasks(state) {
+		state.showCompletedSubtasks = !state.showCompletedSubtasks
+	},
+
+	/**
+	 * Toggles whether uncompleted subtasks are shown in the lists
+	 *
+	 * @param {object} state The store data
+	 */
+	toggleShowUncompletedSubtasks(state) {
+		state.showUncompletedSubtasks = !state.showUncompletedSubtasks
 	},
 
 	/**

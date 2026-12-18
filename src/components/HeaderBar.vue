@@ -44,6 +44,7 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 				</template>
 			</NcTextField>
 		</div>
+		<SubtaskVisibilityToggles />
 		<FilterDropdown />
 		<SortorderDropdown />
 		<CreateMultipleTasksDialog v-if="showCreateMultipleTasksModal"
@@ -58,6 +59,7 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 <script>
 import FilterDropdown from './FilterDropdown.vue'
 import SortorderDropdown from './SortorderDropdown.vue'
+import SubtaskVisibilityToggles from './SubtaskVisibilityToggles.vue'
 import openNewTask from '../mixins/openNewTask.js'
 
 import { translate as t } from '@nextcloud/l10n'
@@ -77,6 +79,7 @@ export default {
 		NcTextField,
 		FilterDropdown,
 		SortorderDropdown,
+		SubtaskVisibilityToggles,
 		Plus,
 	},
 	mixins: [openNewTask],

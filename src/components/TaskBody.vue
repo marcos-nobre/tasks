@@ -308,6 +308,8 @@ export default {
 			searchQuery: 'searchQuery',
 			filter: 'filter',
 			energyEnabled: 'energyEnabled',
+			showCompletedSubtasks: 'showCompletedSubtasks',
+			showUncompletedSubtasks: 'showUncompletedSubtasks',
 		}),
 
 		/**
@@ -454,8 +456,16 @@ export default {
 			})
 		},
 
+		hasUncompletedSubtasks() {
+			return Object.values(this.task.subTasks).some(subTask => {
+				return !subTask.closed
+			})
+		},
+
 		hasHiddenSubtasks() {
-			return (this.hasCompletedSubtasks && this.task.hideCompletedSubtasks) || (this.filteredSubtasks.length && this.task.hideSubtasks)
+			return Boolean((this.hasCompletedSubtasks && (this.task.hideCompletedSubtasks || !this.showCompletedSubtasks))
+				|| (this.hasUncompletedSubtasks && !this.showUncompletedSubtasks)
+				|| (this.filteredSubtasks.length && this.task.hideSubtasks))
 		},
 
 		/**
@@ -476,9 +486,14 @@ export default {
 		 */
 		filteredSubtasks() {
 			let subTasks = Object.values(this.task.subTasks)
-			if (this.task.hideCompletedSubtasks) {
+			if (this.task.hideCompletedSubtasks || !this.showCompletedSubtasks) {
 				subTasks = subTasks.filter(task => {
 					return !task.closed
+				})
+			}
+			if (!this.showUncompletedSubtasks) {
+				subTasks = subTasks.filter(task => {
+					return task.closed
 				})
 			}
 			if (['today', 'week', 'starred', 'current'].indexOf(this.collectionId) > -1
