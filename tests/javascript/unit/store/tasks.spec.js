@@ -16,6 +16,7 @@
  *
  */
 
+import calendarsModule from '../../../../src/store/calendars.js'
 import Task from '../../../../src/models/task.js'
 import tasksModule from '../../../../src/store/tasks.js'
 import { loadICS } from '../../../assets/loadAsset.js'
@@ -649,5 +650,547 @@ describe('store/tasks - setTaskParent', () => {
 		expect(child.related).toBeNull()
 		expect(context.commit).toHaveBeenCalledWith('deleteTaskFromParent', { task: child, parent })
 		expect(context.dispatch).toHaveBeenCalledWith('updateTask', child)
+	})
+})
+
+const createSubtaskStoreContext = (stubs = {}) => {
+	const state = { tasks: {}, deletedTasks: {}, deleteInterval: null }
+	const calendar = {
+		id: 'calendar-1',
+		readOnly: false,
+		isSharedWithMe: false,
+		loadedCompleted: false,
+		tasks: {},
+		dav: {
+			createVObject: vi.fn(async (vData) => ({ data: vData, url: 'calendar-1/new-task.ics', etag: 'etag-1' })),
+		},
+	}
+	const defaultHandlers = {
+		updateTask: async () => {},
+		checkEnergyLimit: async () => {},
+		clearTaskDeletion: async () => {},
+		getTasksFromCalendar: async () => {},
+	}
+	const context = {
+		state,
+		rootState: { settings: { settings: {} } },
+		getters: {},
+		commit: vi.fn((type, payload) => {
+			const mutation = mutations[type] || calendarsModule.mutations[type]
+			if (mutation) {
+				mutation(state, payload)
+			}
+		}),
+		dispatch: vi.fn(),
+	}
+	context.dispatch.mockImplementation(async (type, payload) => {
+		const handler = stubs[type] || defaultHandlers[type]
+		if (handler) {
+			return handler(payload, context)
+		}
+		if (actions[type]) {
+			return actions[type](context, payload)
+		}
+	})
+	context.getters = {
+		getParentTask: (task) => Object.values(task.calendar.tasks).find(search => search.uid === task.related) || null,
+		getTaskByUid: (uid) => Object.values(calendar.tasks).find(task => task.uid === uid) || null,
+		getTasksByParent: (parent) => Object.values(calendar.tasks).filter(task => task.related === parent.uid),
+	}
+	const register = (task) => {
+		task.dav = {
+			url: `calendar-1/${task.uid}.ics`,
+			update: vi.fn(async () => {}),
+			delete: vi.fn(async () => {}),
+		}
+		calendar.tasks[task.uid] = task
+		state.tasks[task.key] = task
+		return task
+	}
+	const createParent = (options = {}) => {
+		const parent = new Task(loadICS('vcalendars/vcalendar-subtask-parent'), calendar)
+		if (options.uid) {
+			parent.uid = options.uid
+		}
+		parent.loadedCompleted = options.loadedCompleted !== false
+		if (options.complete !== undefined) {
+			parent.complete = options.complete
+		}
+		return register(parent)
+	}
+	const addChild = (parent, options = {}) => {
+		const child = new Task(loadICS('vcalendars/vcalendar-subtask-child'), calendar)
+		child.uid = options.uid || `subtask-child-${Object.keys(parent.subTasks).length + 1}`
+		if (options.complete !== undefined) {
+			child.complete = options.complete
+		}
+		if (options.status === 'CANCELLED') {
+			child.status = 'CANCELLED'
+		}
+		child.related = parent.uid
+		parent.subTasks[child.uid] = child
+		return register(child)
+	}
+	/**
+	 * Simulates the server returning the completed subtasks of a parent.
+	 *
+	 * @param {object} payload The action payload
+	 */
+	const loadCompletedSubtasks = (payload) => {
+		const parent = calendar.tasks[payload.related]
+			|| Object.values(state.tasks).find(task => task.uid === payload.related)
+		if (parent) {
+			parent.loadedCompleted = true
+		}
+	}
+	return { context, calendar, createParent, addChild, register, loadCompletedSubtasks, stubs }
+}
+
+describe('store/tasks - subtask percent complete', () => {
+	beforeEach(() => {
+		l10nState.language = 'pt_BR'
+		globalThis.appVersion = '0.19.0'
+	})
+
+	afterAll(() => {
+		delete globalThis.appVersion
+	})
+
+	it('derives the parent percentage from its completed subtasks', async () => {
+		const { context, createParent, addChild } = createSubtaskStoreContext()
+		const parent = createParent()
+		const children = [addChild(parent), addChild(parent), addChild(parent), addChild(parent)]
+
+		await actions.toggleCompleted(context, children[0])
+		expect(parent.complete).toBe(25)
+
+		await actions.toggleCompleted(context, children[1])
+		expect(parent.complete).toBe(50)
+
+		await actions.toggleCompleted(context, children[2])
+		expect(parent.complete).toBe(75)
+
+		await actions.toggleCompleted(context, children[3])
+		// The derived value stops at 99 %, completing the task is up to the user
+		expect(parent.complete).toBe(99)
+		expect(parent.completed).toBe(false)
+		expect(parent.status).toBe('IN-PROCESS')
+
+		await actions.toggleCompleted(context, parent)
+		expect(parent.complete).toBe(100)
+		expect(parent.completed).toBe(true)
+		expect(parent.status).toBe('COMPLETED')
+	})
+
+	it('updates the parent when a completed subtask is reopened', async () => {
+		const { context, createParent, addChild } = createSubtaskStoreContext()
+		const parent = createParent({ complete: 100 })
+		const children = [
+			addChild(parent, { complete: 100 }),
+			addChild(parent, { complete: 100 }),
+			addChild(parent, { complete: 100 }),
+			addChild(parent, { complete: 100 }),
+		]
+
+		await actions.toggleCompleted(context, children[0])
+
+		expect(children[0].complete).toBe(0)
+		expect(parent.complete).toBe(75)
+		expect(parent.completed).toBe(false)
+		expect(parent.status).toBe('IN-PROCESS')
+	})
+
+	it('leaves tasks without subtasks alone', async () => {
+		const { context, createParent } = createSubtaskStoreContext()
+		const task = createParent()
+
+		await actions.setPercentComplete(context, { task, complete: 100 })
+
+		expect(task.complete).toBe(100)
+		expect(context.dispatch).not.toHaveBeenCalledWith('recalculateSubtaskPercentComplete', expect.anything())
+	})
+
+	it('reopens all non-cancelled subtasks when a completed parent is unchecked', async () => {
+		const { context, createParent, addChild } = createSubtaskStoreContext()
+		const parent = createParent({ complete: 100 })
+		const childDone = addChild(parent, { uid: 'subtask-done', complete: 100 })
+		const grandChildDone = addChild(childDone, { uid: 'subtask-grandchild', complete: 100 })
+		const childCancelled = addChild(parent, { uid: 'subtask-cancelled', status: 'CANCELLED', complete: 100 })
+
+		await actions.toggleCompleted(context, parent)
+
+		expect(parent.complete).toBe(0)
+		expect(parent.status).toBe('NEEDS-ACTION')
+		expect(childDone.complete).toBe(0)
+		expect(grandChildDone.complete).toBe(0)
+		// A cancelled subtask is left untouched
+		expect(childCancelled.status).toBe('CANCELLED')
+		expect(childCancelled.complete).toBe(100)
+	})
+
+	it('reopens a parent that was only completed by its status', async () => {
+		const { context, createParent, addChild } = createSubtaskStoreContext()
+		const parent = createParent({ complete: 0 })
+		const child = addChild(parent, { uid: 'subtask-done', complete: 100 })
+		// Completed on the server without PERCENT-COMPLETE (e.g. another client)
+		parent.setStatus('COMPLETED')
+		expect(parent.completed).toBe(true)
+		expect(parent.complete).toBe(0)
+
+		await actions.toggleCompleted(context, parent)
+
+		expect(parent.completed).toBe(false)
+		expect(parent.complete).toBe(0)
+		expect(parent.status).toBe('NEEDS-ACTION')
+		expect(child.complete).toBe(0)
+	})
+
+	it('leaves cancelled subtasks out of the total', async () => {
+		const { context, createParent, addChild } = createSubtaskStoreContext()
+		const parent = createParent({ complete: 25 })
+		addChild(parent, { uid: 'done-1', complete: 100 })
+		const open = addChild(parent, { uid: 'open-1', complete: 0 })
+		addChild(parent, { uid: 'open-2', complete: 0 })
+		addChild(parent, { uid: 'cancelled-1', status: 'CANCELLED' })
+
+		await actions.toggleCompleted(context, open)
+
+		// Two of the three counted subtasks are done (the cancelled one is ignored).
+		expect(parent.complete).toBe(67)
+	})
+
+	it('recalculates the parent when a subtask is cancelled', async () => {
+		const { context, createParent, addChild } = createSubtaskStoreContext()
+		const parent = createParent({ complete: 67 })
+		addChild(parent, { uid: 'done-1', complete: 100 })
+		addChild(parent, { uid: 'done-2', complete: 100 })
+		const open = addChild(parent, { uid: 'open-1', complete: 0 })
+
+		await actions.setStatus(context, { task: open, status: 'CANCELLED' })
+
+		expect(open.status).toBe('CANCELLED')
+		expect(parent.complete).toBe(99)
+		expect(parent.completed).toBe(false)
+	})
+
+	it('keeps a completed parent completed when its remaining subtasks are done', async () => {
+		const { context, createParent, addChild } = createSubtaskStoreContext()
+		const parent = createParent({ complete: 100 })
+		const done1 = addChild(parent, { uid: 'done-1', complete: 100 })
+		addChild(parent, { uid: 'done-2', complete: 100 })
+
+		await actions.setStatus(context, { task: done1, status: 'CANCELLED' })
+
+		expect(parent.complete).toBe(100)
+		expect(parent.completed).toBe(true)
+		expect(parent.status).toBe('COMPLETED')
+	})
+
+	it('does not complete a cancelled parent while cancelling its subtasks', async () => {
+		const { context, createParent, addChild } = createSubtaskStoreContext()
+		const parent = createParent({ complete: 50 })
+		addChild(parent, { uid: 'done-1', complete: 100 })
+		const open = addChild(parent, { uid: 'open-1', complete: 0 })
+
+		await actions.setStatus(context, { task: parent, status: 'CANCELLED' })
+
+		expect(open.status).toBe('CANCELLED')
+		expect(parent.status).toBe('CANCELLED')
+		expect(parent.completed).toBe(false)
+		expect(parent.complete).toBe(50)
+		const parentPercentCalls = context.dispatch.mock.calls.filter(([type, payload]) => {
+			return type === 'setPercentComplete' && payload?.task === parent
+		})
+		expect(parentPercentCalls).toHaveLength(0)
+	})
+
+	it('does not rewrite cancelled parents', async () => {
+		const { context, createParent, addChild } = createSubtaskStoreContext()
+		const parent = createParent({ complete: 50 })
+		parent.status = 'CANCELLED'
+		const child = addChild(parent, { uid: 'open-1', complete: 0 })
+
+		await actions.toggleCompleted(context, child)
+
+		expect(parent.status).toBe('CANCELLED')
+		expect(parent.complete).toBe(50)
+	})
+
+	it('does not write to parents in read-only calendars', async () => {
+		const { context, calendar, createParent, addChild } = createSubtaskStoreContext()
+		const parent = createParent({ complete: 50 })
+		const child = addChild(parent, { uid: 'open-1', complete: 0 })
+		calendar.readOnly = true
+
+		await actions.setPercentComplete(context, { task: child, complete: 100 })
+
+		expect(parent.complete).toBe(50)
+		expect(context.dispatch).not.toHaveBeenCalledWith('updateTask', parent)
+	})
+
+	it('does not write to non-public parents in shared calendars', async () => {
+		const { context, calendar, createParent, addChild } = createSubtaskStoreContext()
+		const parent = createParent({ complete: 50 })
+		parent.class = 'PRIVATE'
+		const child = addChild(parent, { uid: 'open-1', complete: 0 })
+		calendar.isSharedWithMe = true
+
+		await actions.setPercentComplete(context, { task: child, complete: 100 })
+
+		expect(parent.complete).toBe(50)
+		expect(context.dispatch).not.toHaveBeenCalledWith('updateTask', parent)
+	})
+
+	it('skips the parent when propagation is disabled', async () => {
+		const { context, createParent, addChild } = createSubtaskStoreContext()
+		const parent = createParent({ complete: 0 })
+		const child = addChild(parent, { uid: 'open-1', complete: 0 })
+
+		await actions.setPercentComplete(context, { task: child, complete: 100, propagateParent: false })
+
+		expect(parent.complete).toBe(0)
+		expect(context.dispatch).not.toHaveBeenCalledWith('syncParentPercentComplete', expect.anything())
+	})
+
+	it('fetches completed subtasks before deriving when they are not loaded', async () => {
+		const { context, calendar, createParent, addChild } = createSubtaskStoreContext()
+		const parent = createParent({ loadedCompleted: false, complete: 25 })
+		const children = [
+			addChild(parent, { uid: 'done-1', complete: 100 }),
+			addChild(parent, { uid: 'done-2', complete: 100 }),
+			addChild(parent, { uid: 'open-1', complete: 0 }),
+			addChild(parent, { uid: 'open-2', complete: 0 }),
+		]
+
+		await actions.toggleCompleted(context, children[2])
+
+		expect(context.dispatch).toHaveBeenCalledWith('getTasksFromCalendar', {
+			calendar,
+			completed: true,
+			related: parent.uid,
+		})
+		// The fetch failed, so the stored value is left untouched.
+		expect(parent.complete).toBe(25)
+		expect(context.dispatch).not.toHaveBeenCalledWith('updateTask', parent)
+	})
+
+	it('derives the percentage after completed subtasks were fetched', async () => {
+		const { context, createParent, addChild, loadCompletedSubtasks, stubs } = createSubtaskStoreContext()
+		stubs.getTasksFromCalendar = loadCompletedSubtasks
+		const parent = createParent({ loadedCompleted: false, complete: 25 })
+		const children = [
+			addChild(parent, { uid: 'done-1', complete: 100 }),
+			addChild(parent, { uid: 'done-2', complete: 100 }),
+			addChild(parent, { uid: 'open-1', complete: 0 }),
+			addChild(parent, { uid: 'open-2', complete: 0 }),
+		]
+
+		await actions.toggleCompleted(context, children[2])
+
+		expect(parent.loadedCompleted).toBe(true)
+		expect(parent.complete).toBe(75)
+	})
+
+	it('skips the completed subtasks query when the calendar is fully loaded', async () => {
+		const { context, calendar, createParent, addChild } = createSubtaskStoreContext()
+		calendar.loadedCompleted = true
+		const parent = createParent({ loadedCompleted: false, complete: 25 })
+		const children = [
+			addChild(parent, { uid: 'done-1', complete: 100 }),
+			addChild(parent, { uid: 'done-2', complete: 100 }),
+			addChild(parent, { uid: 'open-1', complete: 0 }),
+			addChild(parent, { uid: 'open-2', complete: 0 }),
+		]
+
+		await actions.toggleCompleted(context, children[2])
+
+		expect(context.dispatch).not.toHaveBeenCalledWith('getTasksFromCalendar', expect.anything())
+		expect(parent.complete).toBe(75)
+	})
+
+	it('propagates the derived percentage up the subtask chain', async () => {
+		const { context, createParent, addChild } = createSubtaskStoreContext()
+		const grandParent = createParent({ uid: 'subtask-grandparent', complete: 50 })
+		const uncle = createParent({ uid: 'subtask-uncle', complete: 100 })
+		uncle.related = grandParent.uid
+		grandParent.subTasks[uncle.uid] = uncle
+		const parent = createParent({ uid: 'subtask-parent', complete: 0 })
+		parent.related = grandParent.uid
+		grandParent.subTasks[parent.uid] = parent
+		const childA = addChild(parent, { uid: 'subtask-a', complete: 0 })
+		const childB = addChild(parent, { uid: 'subtask-b', complete: 0 })
+
+		await actions.toggleCompleted(context, childA)
+		expect(parent.complete).toBe(50)
+		expect(grandParent.complete).toBe(50)
+
+		await actions.toggleCompleted(context, childB)
+		expect(parent.complete).toBe(99)
+		expect(parent.completed).toBe(false)
+		// The parent only counts as done for the grandparent once the user completes it
+		expect(grandParent.complete).toBe(50)
+
+		await actions.toggleCompleted(context, parent)
+		expect(parent.complete).toBe(100)
+		expect(parent.completed).toBe(true)
+		expect(grandParent.complete).toBe(99)
+		expect(grandParent.completed).toBe(false)
+	})
+
+	it('stops when the parent is already in the sync chain', async () => {
+		const { context, createParent, addChild } = createSubtaskStoreContext()
+		const parent = createParent({ uid: 'chain-parent', complete: 50 })
+		const child = addChild(parent, { uid: 'chain-child', complete: 100 })
+
+		await actions.syncParentPercentComplete(context, { task: child, syncChain: ['chain-parent'] })
+
+		expect(parent.complete).toBe(50)
+	})
+
+	it('ignores a self-referencing parent link', async () => {
+		const { context, createParent } = createSubtaskStoreContext()
+		const task = createParent({ uid: 'self-task', complete: 0 })
+		task.related = task.uid
+
+		await expect(actions.setPercentComplete(context, { task, complete: 100 })).resolves.toBeUndefined()
+
+		expect(task.complete).toBe(100)
+	})
+
+	it('completes open subtasks when the status is set to completed', async () => {
+		const { context, createParent, addChild } = createSubtaskStoreContext()
+		const parent = createParent({ complete: 0 })
+		const child = addChild(parent, { uid: 'open-1', complete: 0 })
+
+		await actions.setStatus(context, { task: parent, status: 'COMPLETED' })
+
+		expect(child.complete).toBe(100)
+		expect(child.completed).toBe(true)
+		expect(parent.complete).toBe(100)
+		expect(parent.status).toBe('COMPLETED')
+	})
+
+	it('completes open subtasks when the completed date is set', async () => {
+		const { context, createParent, addChild } = createSubtaskStoreContext()
+		const parent = createParent({ complete: 0 })
+		const child = addChild(parent, { uid: 'open-1', complete: 0 })
+
+		await actions.setCompletedDate(context, { task: parent, completedDate: moment('2018-12-31T12:00:00') })
+
+		expect(child.complete).toBe(100)
+		expect(parent.complete).toBe(100)
+		expect(parent.completed).toBe(true)
+	})
+
+	it('ignores a completed date in the future when completing subtasks', async () => {
+		const { context, createParent, addChild } = createSubtaskStoreContext()
+		const parent = createParent({ complete: 0 })
+		const child = addChild(parent, { uid: 'open-1', complete: 0 })
+		const future = moment('2020-01-01T12:00:00')
+
+		await actions.setCompletedDate(context, { task: parent, completedDate: future })
+
+		expect(child.complete).toBe(0)
+		expect(child.completed).toBe(false)
+		expect(parent.complete).toBe(0)
+		expect(parent.completed).toBe(false)
+	})
+
+	it('recalculates the parent when a new subtask is created', async () => {
+		const { context, calendar, createParent, addChild } = createSubtaskStoreContext()
+		const parent = createParent({ complete: 100 })
+		addChild(parent, { uid: 'done-1', complete: 100 })
+		addChild(parent, { uid: 'done-2', complete: 100 })
+		addChild(parent, { uid: 'done-3', complete: 100 })
+
+		const child = await actions.createTask(context, { summary: 'Lavar os pratos', calendar, related: parent.uid })
+
+		expect(child.related).toBe(parent.uid)
+		expect(parent.subTasks[child.uid]).toBe(child)
+		expect(parent.complete).toBe(75)
+		expect(parent.completed).toBe(false)
+	})
+
+	it('recalculates the parent when a subtask is deleted', async () => {
+		const { context, createParent, addChild } = createSubtaskStoreContext()
+		const parent = createParent({ complete: 67 })
+		addChild(parent, { uid: 'done-1', complete: 100 })
+		addChild(parent, { uid: 'done-2', complete: 100 })
+		const open = addChild(parent, { uid: 'open-1', complete: 0 })
+
+		await actions.deleteTask(context, { task: open, dav: true })
+
+		expect(parent.subTasks[open.uid]).toBeUndefined()
+		expect(parent.complete).toBe(99)
+		expect(parent.completed).toBe(false)
+	})
+
+	it('does not recalculate the deleted task when deleting a parent', async () => {
+		const { context, createParent, addChild } = createSubtaskStoreContext()
+		const parent = createParent({ uid: 'to-delete', complete: 0 })
+		const child = addChild(parent, { uid: 'to-delete-child', complete: 0 })
+
+		await actions.deleteTask(context, { task: parent, dav: true })
+
+		expect(child.dav.delete).toHaveBeenCalled()
+		expect(parent.dav.delete).toHaveBeenCalled()
+		expect(context.dispatch).not.toHaveBeenCalledWith(
+			'recalculateSubtaskPercentComplete',
+			expect.objectContaining({ task: parent }),
+		)
+	})
+
+	it('recalculates both parents when a subtask is moved', async () => {
+		const { context, createParent, addChild } = createSubtaskStoreContext()
+		const oldParent = createParent({ uid: 'old-parent', complete: 50 })
+		const movedChild = addChild(oldParent, { uid: 'moved-child', complete: 100 })
+		addChild(oldParent, { uid: 'old-open', complete: 0 })
+		const newParent = createParent({ uid: 'new-parent', complete: 0 })
+		addChild(newParent, { uid: 'new-open', complete: 0 })
+
+		await actions.setTaskParent(context, { task: movedChild, parent: newParent })
+
+		expect(movedChild.related).toBe(newParent.uid)
+		expect(oldParent.subTasks[movedChild.uid]).toBeUndefined()
+		expect(newParent.subTasks[movedChild.uid]).toBe(movedChild)
+		expect(oldParent.complete).toBe(0)
+		expect(newParent.complete).toBe(50)
+	})
+
+	it('recalculates the parent when a subtask is duplicated into it', async () => {
+		const { context, calendar, createParent, addChild } = createSubtaskStoreContext()
+		const parent = createParent({ complete: 0 })
+		addChild(parent, { uid: 'open-1', complete: 0 })
+		const done = addChild(parent, { uid: 'done-1', complete: 100 })
+
+		const copy = await actions.duplicateTask(context, { task: done, calendar, parent })
+
+		expect(copy.related).toBe(parent.uid)
+		expect(parent.complete).toBe(67)
+	})
+
+	it('derives the duplicated task percentage from its duplicated subtasks', async () => {
+		const { context, calendar, createParent, addChild } = createSubtaskStoreContext()
+		const parent = createParent({ complete: 0 })
+		addChild(parent, { uid: 'open-1', complete: 0 })
+		addChild(parent, { uid: 'done-1', complete: 100 })
+
+		const copy = await actions.duplicateTask(context, { task: parent, calendar })
+
+		expect(Object.keys(copy.subTasks)).toHaveLength(2)
+		expect(copy.complete).toBe(50)
+		expect(copy.loadedCompleted).toBe(true)
+		// All duplicated subtasks are known locally, no server query is needed
+		expect(context.dispatch).not.toHaveBeenCalledWith('getTasksFromCalendar', expect.anything())
+	})
+
+	it('does not keep the update flag stuck on read-only tasks', async () => {
+		const { context, calendar, createParent } = createSubtaskStoreContext()
+		const task = createParent()
+		calendar.readOnly = true
+
+		await actions.updateTask(context, task)
+
+		expect(task.updateRunning).toBe(false)
 	})
 })

@@ -395,7 +395,8 @@ export default {
 				return reopen ? task.completed : !task.completed
 			})
 			await this.runBulk(targets, task => {
-				return this.setPercentComplete({ task, complete: reopen ? 0 : 100 })
+				// Reopening a task also reopens its subtasks.
+				return this.setPercentComplete(reopen ? { task, complete: 0, reopenSubtasks: true } : { task, complete: 100 })
 			})
 		},
 

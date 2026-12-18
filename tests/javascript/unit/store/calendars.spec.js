@@ -18,6 +18,7 @@
 
 import calendars, { Calendar } from '../../../../src/store/calendars.js'
 import { findVTODObyState } from '../../../../src/store/cdav-requests.js'
+import Task from '../../../../src/models/task.js'
 import { loadICS } from '../../../assets/loadAsset.js'
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -128,5 +129,86 @@ describe('store/calendars - getTasksFromCalendar with cyclic related-to', () => 
 		const [child] = appendedTasks(context)
 		expect(child.related).toBe('pwen4kz20g')
 		expect(context.dispatch).not.toHaveBeenCalled()
+	})
+})
+
+describe('store/calendars - related completed queries and calendar cleanup', () => {
+	beforeEach(() => {
+		vi.clearAllMocks()
+	})
+
+	it('loads the parent, not the calendar, when querying completed subtasks', async () => {
+		const calendar = createCalendar()
+		const parent = new Task(loadICS('vcalendars/calendar1/vcalendar-vtodo4'), calendar)
+		calendar.tasks[parent.key] = parent
+		findVTODObyState.mockResolvedValue([
+			vtodoResponse(loadICS('vcalendars/calendar1/vcalendar-vtodo4_1'), 'calendar-1/child.ics'),
+		])
+		const context = createContext()
+
+		await calendars.actions.getTasksFromCalendar(context, { calendar, completed: true, related: parent.uid })
+
+		expect(calendar.loadedCompleted).toBe(false)
+		expect(parent.loadedCompleted).toBe(true)
+	})
+
+	it('marks the calendar when completed tasks of the whole calendar are loaded', async () => {
+		const calendar = createCalendar()
+		findVTODObyState.mockResolvedValue([
+			vtodoResponse(loadICS('vcalendars/calendar1/vcalendar-vtodo5'), 'calendar-1/done.ics'),
+		])
+		const context = createContext()
+
+		await calendars.actions.getTasksFromCalendar(context, { calendar, completed: true })
+
+		expect(calendar.loadedCompleted).toBe(true)
+	})
+
+	it('keeps the calendar when a completed subtasks query fails', async () => {
+		const calendar = createCalendar()
+		const parent = new Task(loadICS('vcalendars/calendar1/vcalendar-vtodo4'), calendar)
+		calendar.tasks[parent.key] = parent
+		findVTODObyState.mockRejectedValue(new Error('Network error'))
+		const context = createContext()
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+		await calendars.actions.getTasksFromCalendar(context, { calendar, completed: true, related: parent.uid })
+
+		error.mockRestore()
+		expect(context.commit).not.toHaveBeenCalledWith('deleteCalendar', calendar)
+		expect(calendar.loadedCompleted).toBe(false)
+		expect(parent.loadedCompleted).toBe(false)
+	})
+
+	it('removes the calendar when the initial calendar load fails', async () => {
+		const calendar = createCalendar()
+		findVTODObyState.mockRejectedValue(new Error('Network error'))
+		const context = createContext()
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+		await calendars.actions.getTasksFromCalendar(context, { calendar })
+
+		error.mockRestore()
+		expect(context.commit).toHaveBeenCalledWith('deleteCalendar', calendar)
+	})
+
+	it('does not remove another calendar when the calendar is unknown', () => {
+		const first = createCalendar()
+		const second = createCalendar()
+		const state = { calendars: [first, second] }
+
+		calendars.mutations.deleteCalendar(state, createCalendar())
+
+		expect(state.calendars).toEqual([first, second])
+	})
+
+	it('removes the given calendar', () => {
+		const first = createCalendar()
+		const second = createCalendar()
+		const state = { calendars: [first, second] }
+
+		calendars.mutations.deleteCalendar(state, second)
+
+		expect(state.calendars).toEqual([first])
 	})
 })

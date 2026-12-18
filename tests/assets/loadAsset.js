@@ -714,6 +714,29 @@ DTSTART:20260127T120000Z
 RRULE:FREQ=YEARLY;BYMONTH=7;BYMONTHDAY=15
 END:VTODO
 END:VCALENDAR`,
+		'vcalendars/vcalendar-subtask-parent': `BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nextcloud Tasks 0.19.0
+BEGIN:VTODO
+CREATED:20181119T183919
+DTSTAMP:20190918T095816
+LAST-MODIFIED:20190918T095816
+UID:subtask-parent
+SUMMARY:Parent task
+END:VTODO
+END:VCALENDAR`,
+		'vcalendars/vcalendar-subtask-child': `BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Nextcloud Tasks 0.19.0
+BEGIN:VTODO
+CREATED:20181119T183919
+DTSTAMP:20190918T095816
+LAST-MODIFIED:20190918T095816
+UID:subtask-child
+RELATED-TO:subtask-parent
+SUMMARY:Child task
+END:VTODO
+END:VCALENDAR`,
 		// Test case: Task starts on a valid occurrence (Sunday) with BYDAY=SU
 		// Used to verify we still skip correctly when start IS a valid occurrence
 		'vcalendars/vcalendar-recurring-weekly-same-day': `BEGIN:VCALENDAR

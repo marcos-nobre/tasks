@@ -820,7 +820,8 @@ export default {
 					break
 				case 'uncompleted':
 					if (task.completed) {
-						this.setPercentComplete({ task, complete: 0 })
+						// Reopening a task also reopens its subtasks.
+						this.setPercentComplete({ task, complete: 0, reopenSubtasks: true })
 					}
 					break
 				case 'today':
