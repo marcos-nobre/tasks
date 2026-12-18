@@ -75,6 +75,11 @@ class SettingsService {
 		if ($dailyEnergy < 1) {
 			$dailyEnergy = 25;
 		}
+		$loadCompletedOnStart = $this->config->getUserValue($this->userId, $this->appName, 'various_loadCompletedOnStart', '0') === '1';
+		$completedMonths = (int)$this->config->getUserValue($this->userId, $this->appName, 'various_completedMonths', 3);
+		if (!in_array($completedMonths, [0, 1, 3, 6, 12], true)) {
+			$completedMonths = 3;
+		}
 
 		$calendarEnabled = $this->appManager->isEnabledForUser('calendar');
 		$defaultInitialView = $this->config->getAppValue('calendar', 'currentView', 'dayGridMonth');
@@ -91,6 +96,8 @@ class SettingsService {
 			'initialRoute' => $initialRoute,
 			'energyEnabled' => $energyEnabled,
 			'dailyEnergy' => $dailyEnergy,
+			'loadCompletedOnStart' => $loadCompletedOnStart,
+			'completedMonths' => $completedMonths,
 			'calendarEnabled' => $calendarEnabled,
 			'showTasks' => $showTasks,
 			'calendarView' => $calendarView

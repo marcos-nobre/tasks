@@ -24,6 +24,7 @@
 'use strict'
 
 import Requests from '../services/requests.js'
+import { COMPLETED_MONTHS_OPTIONS, DEFAULT_COMPLETED_MONTHS } from '../utils/completedTasks.js'
 
 import { loadState } from '@nextcloud/initial-state'
 import { generateUrl } from '@nextcloud/router'
@@ -32,6 +33,8 @@ const state = {
 	settings: {
 		sortOrder: 'default',
 		sortDirection: false,
+		loadCompletedOnStart: false,
+		completedMonths: DEFAULT_COMPLETED_MONTHS,
 	},
 }
 
@@ -99,6 +102,25 @@ const getters = {
 	 * @return {number} The daily energy budget
 	 */
 	dailyEnergy: (state) => Number(state.settings.dailyEnergy) || 25,
+
+	/**
+	 * Returns whether completed tasks are loaded automatically on start
+	 *
+	 * @param {object} state The store data
+	 * @return {boolean} Whether completed tasks are loaded automatically
+	 */
+	loadCompletedOnStart: (state) => !!state.settings.loadCompletedOnStart,
+
+	/**
+	 * Returns how many months of completed tasks are loaded automatically
+	 *
+	 * @param {object} state The store data
+	 * @return {number} The period in months; 0 means all completed tasks
+	 */
+	completedMonths: (state) => {
+		const months = Number(state.settings.completedMonths)
+		return COMPLETED_MONTHS_OPTIONS.includes(months) ? months : DEFAULT_COMPLETED_MONTHS
+	},
 }
 
 const mutations = {
@@ -154,6 +176,8 @@ const actions = {
 			initialRoute: loadState('tasks', 'initialRoute'),
 			energyEnabled: loadState('tasks', 'energyEnabled'),
 			dailyEnergy: loadState('tasks', 'dailyEnergy'),
+			loadCompletedOnStart: loadState('tasks', 'loadCompletedOnStart'),
+			completedMonths: loadState('tasks', 'completedMonths'),
 			calendarEnabled: loadState('tasks', 'calendarEnabled'),
 			showTasks: loadState('tasks', 'showTasks'),
 			calendarView: loadState('tasks', 'calendarView'),
