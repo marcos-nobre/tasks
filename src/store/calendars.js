@@ -35,6 +35,7 @@
 
 import client from '../services/cdav.js'
 import Task from '../models/task.js'
+import moment from '@nextcloud/moment'
 import { breakRelatedCycles, isParentInList, searchSubTasks } from './storeHelper.js'
 import { findVTODObyState } from './cdav-requests.js'
 import { detectColor, uidToHexColor } from '../utils/color.js'
@@ -814,25 +815,35 @@ const actions = {
 	 * @param {Calendar} data.calendar The calendar
 	 * @param {string} data.completed Are the requested tasks completed
 	 * @param {string} data.related The uid of the parent task
+	 * @param {string|null} data.completedSince CalDAV UTC date-time limiting completed tasks
 	 * @return {Promise}
 	 */
-	async getTasksFromCalendar(context, { calendar, completed = false, related = null }) {
+	async getTasksFromCalendar(context, { calendar, completed = false, related = null, completedSince = null }) {
 		try {
-			const response = await findVTODObyState(calendar, completed, related)
+			const response = await findVTODObyState(calendar, completed, related, completedSince)
 			if (response) {
-				// If we loaded completed tasks, note that. A query restricted to the
-				// subtasks of a single parent task does not load the completed tasks
-				// of the whole calendar, so the calendar flag must stay untouched.
-				if (completed && !related) {
+				// If we loaded all completed tasks, note that. A query restricted to the
+				// subtasks of a single parent task or to completed tasks since a date does
+				// not load all completed tasks of the calendar, so the flag stays untouched.
+				if (completed && !related && !completedSince) {
 					calendar.loadedCompleted = true
 				}
 				// We don't want to lose the url information
 				// so we need to parse one by one
-				const tasks = response.map(item => {
+				let tasks = response.map(item => {
 					const task = new Task(item.data, calendar)
 					task.dav = item
 					return task
 				})
+
+				// Defensively keep only tasks completed within the requested range in case
+				// the server does not apply the time-range filter to the completed property.
+				if (completedSince) {
+					const cutoff = moment.utc(completedSince, 'YYYYMMDDTHHmmss[Z]')
+					tasks = tasks.filter(task => {
+						return task.completedDateMoment.isValid() && task.completedDateMoment.isSameOrAfter(cutoff)
+					})
+				}
 
 				// Initialize subtasks so we don't have to search for them on every change.
 				// We do have to manually adjust this list when a task is added, deleted or moved.
@@ -896,10 +907,11 @@ const actions = {
 		} catch (error) {
 			// unrecoverable error, if no tasks were loaded,
 			// remove the calendar. A failed query for the subtasks of a single
-			// parent task must keep the calendar; callers notice the failure
-			// because loadedCompleted stays false.
+			// parent task or a failed completed tasks query (manual or automatic) must
+			// keep the calendar; callers notice the failure because loadedCompleted
+			// stays false.
 			// TODO: create a failed calendar state and show that there was an issue?
-			if (!related) {
+			if (!related && !completed) {
 				context.commit('deleteCalendar', calendar)
 			}
 			console.error(error)

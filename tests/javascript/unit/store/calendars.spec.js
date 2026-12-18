@@ -164,6 +164,59 @@ describe('store/calendars - related completed queries and calendar cleanup', () 
 		expect(calendar.loadedCompleted).toBe(true)
 	})
 
+	it('marks the calendar when all completed tasks are loaded without a time range', async () => {
+		const calendar = createCalendar()
+		findVTODObyState.mockResolvedValue([
+			vtodoResponse(loadICS('vcalendars/calendar1/vcalendar-vtodo5'), 'calendar-1/done.ics'),
+		])
+		const context = createContext()
+
+		await calendars.actions.getTasksFromCalendar(context, { calendar, completed: true, completedSince: null })
+
+		expect(findVTODObyState).toHaveBeenCalledWith(calendar, true, null, null)
+		expect(calendar.loadedCompleted).toBe(true)
+	})
+
+	it('keeps the calendar incomplete when completed tasks are loaded for a period', async () => {
+		const calendar = createCalendar()
+		findVTODObyState.mockResolvedValue([
+			vtodoResponse(loadICS('vcalendars/calendar1/vcalendar-vtodo5'), 'calendar-1/done.ics'),
+		])
+		const context = createContext()
+
+		await calendars.actions.getTasksFromCalendar(context, { calendar, completed: true, completedSince: '20190101T000000Z' })
+
+		expect(findVTODObyState).toHaveBeenCalledWith(calendar, true, null, '20190101T000000Z')
+		expect(calendar.loadedCompleted).toBe(false)
+		expect(appendedTasks(context).map(task => task.uid)).toEqual(['pwen4kz40g'])
+	})
+
+	it('drops completed tasks older than the requested period', async () => {
+		const calendar = createCalendar()
+		findVTODObyState.mockResolvedValue([
+			vtodoResponse(loadICS('vcalendars/calendar1/vcalendar-vtodo5'), 'calendar-1/done.ics'),
+		])
+		const context = createContext()
+
+		await calendars.actions.getTasksFromCalendar(context, { calendar, completed: true, completedSince: '20200101T000000Z' })
+
+		expect(appendedTasks(context)).toHaveLength(0)
+		expect(calendar.loadedCompleted).toBe(false)
+	})
+
+	it('keeps the calendar when a completed tasks query fails', async () => {
+		const calendar = createCalendar()
+		findVTODObyState.mockRejectedValue(new Error('Network error'))
+		const context = createContext()
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+		await calendars.actions.getTasksFromCalendar(context, { calendar, completed: true, completedSince: '20190101T000000Z' })
+
+		error.mockRestore()
+		expect(context.commit).not.toHaveBeenCalledWith('deleteCalendar', calendar)
+		expect(calendar.loadedCompleted).toBe(false)
+	})
+
 	it('keeps the calendar when a completed subtasks query fails', async () => {
 		const calendar = createCalendar()
 		const parent = new Task(loadICS('vcalendars/calendar1/vcalendar-vtodo4'), calendar)

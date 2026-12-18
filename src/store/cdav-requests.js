@@ -29,9 +29,10 @@ import { namespaces as NS } from '@nextcloud/cdav-library'
  * @param {object} calendar The calendar
  * @param {boolean} completed Completed state of the VTODOs
  * @param {string} related uid of the parent VTODO
+ * @param {string|null} completedSince CalDAV UTC date-time to filter completed tasks
  * @return {Promise}
  */
-function findVTODObyState(calendar, completed, related) {
+function findVTODObyState(calendar, completed, related, completedSince = null) {
 	const query = {
 		name: [NS.IETF_CALDAV, 'comp-filter'],
 		attributes: [
@@ -54,6 +55,13 @@ function findVTODObyState(calendar, completed, related) {
 		if (!completed) {
 			query.children[0].children[0].children = [{
 				name: [NS.IETF_CALDAV, 'is-not-defined'],
+			}]
+		} else if (completedSince && !related) {
+			query.children[0].children[0].children = [{
+				name: [NS.IETF_CALDAV, 'time-range'],
+				attributes: [
+					['start', completedSince],
+				],
 			}]
 		}
 	}
