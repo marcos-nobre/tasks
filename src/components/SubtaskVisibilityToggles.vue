@@ -17,7 +17,10 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 -->
 
 <template>
-	<div class="subtask-visibility-toggles">
+	<!-- Inline styles keep the toggles on one row right of the task input even
+	     when the browser still serves a stale CSS chunk. -->
+	<div class="subtask-visibility-toggles"
+		style="display: flex; flex-wrap: nowrap; flex: 0 0 auto; align-items: center;">
 		<NcButton variant="tertiary"
 			class="subtask-visibility-toggle"
 			data-subtask-visibility="uncompleted"
@@ -95,6 +98,8 @@ export default {
 <style lang="scss" scoped>
 .subtask-visibility-toggles {
 	display: flex;
+	flex-wrap: nowrap;
+	flex: 0 0 auto;
 	align-items: center;
 }
 </style>
