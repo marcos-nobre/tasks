@@ -36,6 +36,7 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 import AppNavigation from './views/AppNavigation.vue'
 import EnergyLimitModal from './components/EnergyLimitModal.vue'
 import client from './services/cdav.js'
+import { getCompletedSince } from './utils/completedTasks.js'
 
 import { emit, subscribe, unsubscribe } from '@nextcloud/event-bus'
 import { translate as t } from '@nextcloud/l10n'
@@ -116,6 +117,19 @@ export default {
 			Promise.all(this.calendars.map(calendar =>
 				this.$store.dispatch('getTasksFromCalendar', { calendar, completed: false, related: null }),
 			)).then(() => {
+				if (!this.$store.getters.loadCompletedOnStart) {
+					return
+				}
+				const completedSince = getCompletedSince(this.$store.getters.completedMonths)
+				return Promise.all(this.calendars.map(calendar =>
+					this.$store.dispatch('getTasksFromCalendar', {
+						calendar,
+						completed: true,
+						related: null,
+						completedSince,
+					}),
+				))
+			}).then(() => {
 				this.loading = false
 			})
 		},

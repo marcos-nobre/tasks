@@ -39,7 +39,7 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 
 import CloudDownload from 'vue-material-design-icons/CloudDownloadOutline.vue'
 
-import { mapActions } from 'vuex'
+import { mapActions, mapGetters } from 'vuex'
 
 export default {
 	components: {
@@ -53,10 +53,21 @@ export default {
 		},
 	},
 	computed: {
+		...mapGetters([
+			'loadCompletedOnStart',
+		]),
 		loadedCompleted() {
 			return this.calendars.every(calendar => calendar.loadedCompleted)
 		},
 		buttonStrings() {
+			if (this.loadCompletedOnStart) {
+				return {
+					text: t('tasks', 'Load all completed tasks'),
+					tooltip: this.calendars.length > 1
+						? t('tasks', 'Loading the completed tasks of all lists might slow down the app.')
+						: t('tasks', 'Loading the completed tasks might slow down the app.'),
+				}
+			}
 			if (this.calendars.length > 1) {
 				return {
 					text: t('tasks', 'Load the completed tasks of all lists.'),
