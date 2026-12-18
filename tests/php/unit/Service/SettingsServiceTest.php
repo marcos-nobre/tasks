@@ -63,6 +63,10 @@ class SettingsServiceTest extends TestCase {
 			'sortDirection' => false,
 			'allDay' => false,
 			'initialRoute' => '/collections/all',
+			'energyEnabled' => false,
+			'dailyEnergy' => 25,
+			'loadCompletedOnStart' => false,
+			'completedMonths' => 3,
 			'calendarEnabled' => true,
 			'showTasks' => true,
 			'calendarView' => 'dayGridMonth'
@@ -110,6 +114,34 @@ class SettingsServiceTest extends TestCase {
 				'various_initialRoute',
 				'/collections/all',
 				'/collections/all'
+			],
+			[
+				$this->userId,
+				$this->appName,
+				'various_energyEnabled',
+				'0',
+				'0'
+			],
+			[
+				$this->userId,
+				$this->appName,
+				'various_dailyEnergy',
+				25,
+				25
+			],
+			[
+				$this->userId,
+				$this->appName,
+				'various_loadCompletedOnStart',
+				'0',
+				'0'
+			],
+			[
+				$this->userId,
+				$this->appName,
+				'various_completedMonths',
+				3,
+				3
 			],
 			[
 				$this->userId,

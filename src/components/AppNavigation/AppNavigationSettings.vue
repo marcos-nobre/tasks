@@ -41,6 +41,26 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 						{{ t('tasks', 'Energy management') }}
 					</NcCheckboxRadioSwitch>
 				</li>
+				<li>
+					<NcCheckboxRadioSwitch :model-value="loadCompletedOnStart"
+						@update:model-value="value => setSetting({ type: 'loadCompletedOnStart', value: value ? 1 : 0 })">
+						{{ t('tasks', 'Load completed tasks automatically') }}
+					</NcCheckboxRadioSwitch>
+				</li>
+				<li v-if="loadCompletedOnStart">
+					<label for="completedMonths">
+						{{ t('tasks', 'Completed tasks period') }}
+					</label>
+					<select id="completedMonths"
+						:value="completedMonths"
+						@change="setSetting({ type: 'completedMonths', value: +$event.target.value })">
+						<option v-for="option in completedMonthsOptions"
+							:key="option.id"
+							:value="option.id">
+							{{ option.name }}
+						</option>
+					</select>
+				</li>
 				<li class="headline">
 					{{ t('tasks', 'Visibility of Smart Collections') }}
 				</li>
@@ -110,6 +130,28 @@ export default {
 					name: t('tasks', 'Automatic'),
 				},
 			],
+			completedMonthsOptions: [
+				{
+					id: 1,
+					name: t('tasks', '1 month'),
+				},
+				{
+					id: 3,
+					name: t('tasks', '3 months'),
+				},
+				{
+					id: 6,
+					name: t('tasks', '6 months'),
+				},
+				{
+					id: 12,
+					name: t('tasks', '12 months'),
+				},
+				{
+					id: 0,
+					name: t('tasks', 'All completed'),
+				},
+			],
 			dayOfMonth: moment().date(),
 		}
 	},
@@ -133,6 +175,8 @@ export default {
 		...mapGetters({
 			calendars: 'getSortedWritableCalendars',
 			energyEnabled: 'energyEnabled',
+			loadCompletedOnStart: 'loadCompletedOnStart',
+			completedMonths: 'completedMonths',
 		}),
 	},
 	methods: {
