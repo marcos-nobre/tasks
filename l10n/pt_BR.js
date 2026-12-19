@@ -429,8 +429,6 @@ OC.L10N.register(
     "Move" : "Mover",
     "Apply" : "Aplicar",
     "Keep current" : "Manter atual",
-    "No rating" : "Sem avaliação",
-    "Hide uncompleted subtasks" : "Ocultar subtarefas não concluídas",
-    "Show uncompleted subtasks" : "Mostrar subtarefas não concluídas"
+    "No rating" : "Sem avaliação"
 },
 "nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");
