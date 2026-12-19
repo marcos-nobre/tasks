@@ -3,6 +3,7 @@ import Task from '../../../../src/models/task.js'
 import { loadICS } from '../../../assets/loadAsset.js'
 import { store } from '../setupStore.js'
 
+import FileTree from 'vue-material-design-icons/FileTree.vue'
 import { shallowMount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { nextTick, reactive } from 'vue'
@@ -60,25 +61,35 @@ describe('TaskBody.vue - global subtask visibility', () => {
 
 		expect(wrapper.vm.filteredSubtasksShown.map(subTask => subTask.key)).toEqual(['open', 'done'])
 		expect(wrapper.vm.hasHiddenSubtasks).toBe(false)
+		expect(wrapper.vm.hiddenSubtasksCount).toBe(0)
+		expect(wrapper.find('.hidden-subtasks-indicator').exists()).toBe(false)
 
 		store.commit('toggleShowCompletedSubtasks')
 		await nextTick()
 		expect(wrapper.vm.filteredSubtasksShown.map(subTask => subTask.key)).toEqual(['open'])
 		expect(wrapper.vm.hasHiddenSubtasks).toBe(true)
+		expect(wrapper.vm.hiddenSubtasksCount).toBe(1)
+		expect(wrapper.find('.hidden-subtasks-indicator').exists()).toBe(true)
+		expect(wrapper.findComponent(FileTree).exists()).toBe(true)
+		expect(wrapper.find('.hidden-subtasks-indicator__count').text()).toBe('1')
 
 		store.commit('toggleShowAllSubtasks')
 		await nextTick()
 		expect(wrapper.vm.filteredSubtasksShown).toEqual([])
 		expect(wrapper.vm.hasHiddenSubtasks).toBe(true)
+		expect(wrapper.vm.hiddenSubtasksCount).toBe(2)
+		expect(wrapper.find('.hidden-subtasks-indicator__count').text()).toBe('2')
 
 		store.commit('toggleShowCompletedSubtasks')
 		await nextTick()
 		expect(wrapper.vm.filteredSubtasksShown).toEqual([])
+		expect(wrapper.vm.hiddenSubtasksCount).toBe(2)
 
 		store.commit('toggleShowAllSubtasks')
 		await nextTick()
 		expect(wrapper.vm.filteredSubtasksShown.map(subTask => subTask.key)).toEqual(['open', 'done'])
 		expect(wrapper.vm.hasHiddenSubtasks).toBe(false)
+		expect(wrapper.vm.hiddenSubtasksCount).toBe(0)
 	})
 
 	it('shows hidden subtasks while the task is open and hides them again for another task', async () => {
@@ -89,14 +100,17 @@ describe('TaskBody.vue - global subtask visibility', () => {
 		store.commit('toggleShowAllSubtasks')
 		await nextTick()
 		expect(wrapper.vm.filteredSubtasksShown).toEqual([])
+		expect(wrapper.vm.hiddenSubtasksCount).toBe(2)
 
 		route.params.taskId = task.uri
 		await nextTick()
 		expect(wrapper.vm.filteredSubtasksShown.map(subTask => subTask.key)).toEqual(['open', 'done'])
+		expect(wrapper.vm.hiddenSubtasksCount).toBe(0)
 
 		route.params.taskId = 'another-task.ics'
 		await nextTick()
 		expect(wrapper.vm.filteredSubtasksShown).toEqual([])
+		expect(wrapper.vm.hiddenSubtasksCount).toBe(2)
 	})
 
 	it('keeps the per-task completed subtask setting', () => {
@@ -106,5 +120,6 @@ describe('TaskBody.vue - global subtask visibility', () => {
 
 		expect(wrapper.vm.filteredSubtasks.map(subTask => subTask.key)).toEqual(['open'])
 		expect(wrapper.vm.hasHiddenSubtasks).toBe(true)
+		expect(wrapper.vm.hiddenSubtasksCount).toBe(1)
 	})
 })
