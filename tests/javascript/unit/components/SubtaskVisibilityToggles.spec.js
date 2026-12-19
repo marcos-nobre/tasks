@@ -45,8 +45,8 @@ describe('SubtaskVisibilityToggles.vue', () => {
 		expect(buttons[1].attributes('data-subtask-visibility')).toBe('completed')
 		expect(buttons[0].attributes('aria-pressed')).toBe('false')
 		expect(buttons[1].attributes('aria-pressed')).toBe('false')
-		expect(buttons[0].find('.checkbox-blank-circle-outline-icon').exists()).toBe(true)
-		expect(buttons[1].find('.checkbox-marked-circle-outline-icon').exists()).toBe(true)
+		expect(buttons[0].find('.file-tree-icon').exists()).toBe(true)
+		expect(buttons[1].find('.eye-check-outline-icon').exists()).toBe(true)
 	})
 
 	it('toggles uncompleted subtasks and updates the icon and label', async () => {
@@ -58,14 +58,14 @@ describe('SubtaskVisibilityToggles.vue', () => {
 		expect(store.state.tasks.showUncompletedSubtasks).toBe(false)
 		expect(button.attributes('aria-pressed')).toBe('true')
 		expect(button.attributes('title')).toBe('Show uncompleted subtasks')
-		expect(button.find('.circle-off-outline-icon').exists()).toBe(true)
-		expect(button.find('.checkbox-blank-circle-outline-icon').exists()).toBe(false)
+		expect(button.find('.file-tree-outline-icon').exists()).toBe(true)
+		expect(button.find('.file-tree-icon').exists()).toBe(false)
 
 		await button.trigger('click')
 
 		expect(store.state.tasks.showUncompletedSubtasks).toBe(true)
 		expect(button.attributes('title')).toBe('Hide uncompleted subtasks')
-		expect(button.find('.checkbox-blank-circle-outline-icon').exists()).toBe(true)
+		expect(button.find('.file-tree-icon').exists()).toBe(true)
 	})
 
 	it('toggles completed subtasks and updates the icon and label', async () => {
@@ -77,13 +77,13 @@ describe('SubtaskVisibilityToggles.vue', () => {
 		expect(store.state.tasks.showCompletedSubtasks).toBe(false)
 		expect(button.attributes('aria-pressed')).toBe('true')
 		expect(button.attributes('title')).toBe('Show closed subtasks')
-		expect(button.find('.checkbox-marked-circle-minus-outline-icon').exists()).toBe(true)
-		expect(button.find('.checkbox-marked-circle-outline-icon').exists()).toBe(false)
+		expect(button.find('.eye-off-outline-icon').exists()).toBe(true)
+		expect(button.find('.eye-check-outline-icon').exists()).toBe(false)
 
 		await button.trigger('click')
 
 		expect(store.state.tasks.showCompletedSubtasks).toBe(true)
 		expect(button.attributes('title')).toBe('Hide closed subtasks')
-		expect(button.find('.checkbox-marked-circle-outline-icon').exists()).toBe(true)
+		expect(button.find('.eye-check-outline-icon').exists()).toBe(true)
 	})
 })

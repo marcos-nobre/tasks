@@ -29,8 +29,8 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 			:pressed="!showUncompletedSubtasks"
 			@click="toggleShowUncompletedSubtasks">
 			<template #icon>
-				<CheckboxBlankCircleOutline v-if="showUncompletedSubtasks" :size="20" />
-				<CircleOffOutline v-else :size="20" />
+				<FileTree v-if="showUncompletedSubtasks" :size="20" />
+				<FileTreeOutline v-else :size="20" />
 			</template>
 		</NcButton>
 		<NcButton variant="tertiary"
@@ -41,8 +41,8 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 			:pressed="!showCompletedSubtasks"
 			@click="toggleShowCompletedSubtasks">
 			<template #icon>
-				<CheckboxMarkedCircleOutline v-if="showCompletedSubtasks" :size="20" />
-				<CheckboxMarkedCircleMinusOutline v-else :size="20" />
+				<EyeCheckOutline v-if="showCompletedSubtasks" :size="20" />
+				<EyeOffOutline v-else :size="20" />
 			</template>
 		</NcButton>
 	</div>
@@ -52,10 +52,10 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 import { translate as t } from '@nextcloud/l10n'
 import NcButton from '@nextcloud/vue/components/NcButton'
 
-import CheckboxBlankCircleOutline from 'vue-material-design-icons/CheckboxBlankCircleOutline.vue'
-import CheckboxMarkedCircleOutline from 'vue-material-design-icons/CheckboxMarkedCircleOutline.vue'
-import CheckboxMarkedCircleMinusOutline from 'vue-material-design-icons/CheckboxMarkedCircleMinusOutline.vue'
-import CircleOffOutline from 'vue-material-design-icons/CircleOffOutline.vue'
+import EyeCheckOutline from 'vue-material-design-icons/EyeCheckOutline.vue'
+import EyeOffOutline from 'vue-material-design-icons/EyeOffOutline.vue'
+import FileTree from 'vue-material-design-icons/FileTree.vue'
+import FileTreeOutline from 'vue-material-design-icons/FileTreeOutline.vue'
 
 import { mapGetters, mapMutations } from 'vuex'
 
@@ -63,10 +63,10 @@ export default {
 	name: 'SubtaskVisibilityToggles',
 	components: {
 		NcButton,
-		CheckboxBlankCircleOutline,
-		CheckboxMarkedCircleOutline,
-		CheckboxMarkedCircleMinusOutline,
-		CircleOffOutline,
+		EyeCheckOutline,
+		EyeOffOutline,
+		FileTree,
+		FileTreeOutline,
 	},
 	computed: {
 		...mapGetters({
