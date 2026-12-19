@@ -14,8 +14,8 @@ describe('SubtaskVisibilityToggles.vue', () => {
 		if (!store.state.tasks.showCompletedSubtasks) {
 			store.commit('toggleShowCompletedSubtasks')
 		}
-		if (!store.state.tasks.showUncompletedSubtasks) {
-			store.commit('toggleShowUncompletedSubtasks')
+		if (!store.state.tasks.showAllSubtasks) {
+			store.commit('toggleShowAllSubtasks')
 		}
 	}
 
@@ -36,12 +36,12 @@ describe('SubtaskVisibilityToggles.vue', () => {
 		},
 	})
 
-	it('places the uncompleted toggle left of the completed toggle', () => {
+	it('places the subtasks toggle left of the completed toggle', () => {
 		const wrapper = mountToggles()
 		const buttons = wrapper.findAll('[data-subtask-visibility]')
 
 		expect(buttons).toHaveLength(2)
-		expect(buttons[0].attributes('data-subtask-visibility')).toBe('uncompleted')
+		expect(buttons[0].attributes('data-subtask-visibility')).toBe('all')
 		expect(buttons[1].attributes('data-subtask-visibility')).toBe('completed')
 		expect(buttons[0].attributes('aria-pressed')).toBe('false')
 		expect(buttons[1].attributes('aria-pressed')).toBe('false')
@@ -49,22 +49,22 @@ describe('SubtaskVisibilityToggles.vue', () => {
 		expect(buttons[1].find('.eye-check-outline-icon').exists()).toBe(true)
 	})
 
-	it('toggles uncompleted subtasks and updates the icon and label', async () => {
+	it('toggles all subtasks and updates the icon and label', async () => {
 		const wrapper = mountToggles()
-		const button = wrapper.find('[data-subtask-visibility="uncompleted"]')
+		const button = wrapper.find('[data-subtask-visibility="all"]')
 
 		await button.trigger('click')
 
-		expect(store.state.tasks.showUncompletedSubtasks).toBe(false)
+		expect(store.state.tasks.showAllSubtasks).toBe(false)
 		expect(button.attributes('aria-pressed')).toBe('true')
-		expect(button.attributes('title')).toBe('Show uncompleted subtasks')
+		expect(button.attributes('title')).toBe('Show subtasks')
 		expect(button.find('.file-tree-outline-icon').exists()).toBe(true)
 		expect(button.find('.file-tree-icon').exists()).toBe(false)
 
 		await button.trigger('click')
 
-		expect(store.state.tasks.showUncompletedSubtasks).toBe(true)
-		expect(button.attributes('title')).toBe('Hide uncompleted subtasks')
+		expect(store.state.tasks.showAllSubtasks).toBe(true)
+		expect(button.attributes('title')).toBe('Hide subtasks')
 		expect(button.find('.file-tree-icon').exists()).toBe(true)
 	})
 

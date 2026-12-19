@@ -309,7 +309,7 @@ export default {
 			filter: 'filter',
 			energyEnabled: 'energyEnabled',
 			showCompletedSubtasks: 'showCompletedSubtasks',
-			showUncompletedSubtasks: 'showUncompletedSubtasks',
+			showAllSubtasks: 'showAllSubtasks',
 		}),
 
 		/**
@@ -456,16 +456,12 @@ export default {
 			})
 		},
 
-		hasUncompletedSubtasks() {
-			return Object.values(this.task.subTasks).some(subTask => {
-				return !subTask.closed
-			})
-		},
-
 		hasHiddenSubtasks() {
-			return Boolean((this.hasCompletedSubtasks && (this.task.hideCompletedSubtasks || !this.showCompletedSubtasks))
-				|| (this.hasUncompletedSubtasks && !this.showUncompletedSubtasks)
-				|| (this.filteredSubtasks.length && this.task.hideSubtasks))
+			const hasSubtasks = Object.values(this.task.subTasks).length > 0
+			return Boolean(
+				(this.hasCompletedSubtasks && (this.task.hideCompletedSubtasks || !this.showCompletedSubtasks))
+				|| (hasSubtasks && (!this.showAllSubtasks || this.task.hideSubtasks)),
+			)
 		},
 
 		/**
@@ -489,11 +485,6 @@ export default {
 			if (this.task.hideCompletedSubtasks || !this.showCompletedSubtasks) {
 				subTasks = subTasks.filter(task => {
 					return !task.closed
-				})
-			}
-			if (!this.showUncompletedSubtasks) {
-				subTasks = subTasks.filter(task => {
-					return task.closed
 				})
 			}
 			if (['today', 'week', 'starred', 'current'].indexOf(this.collectionId) > -1
@@ -537,7 +528,10 @@ export default {
 		 * @return {boolean} If we show the subtasks
 		 */
 		showSubtasks() {
-			if (!this.task.hideSubtasks || this.searchQuery || this.isTaskOpen() || this.isDescendantOpen()) {
+			if ((!this.task.hideSubtasks && this.showAllSubtasks)
+				|| this.searchQuery
+				|| this.isTaskOpen()
+				|| this.isDescendantOpen()) {
 				return true
 			} else {
 				return false

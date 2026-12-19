@@ -23,13 +23,13 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 		style="display: flex; flex-wrap: nowrap; flex: 0 0 auto; align-items: center;">
 		<NcButton variant="tertiary"
 			class="subtask-visibility-toggle"
-			data-subtask-visibility="uncompleted"
-			:title="uncompletedLabel"
-			:aria-label="uncompletedLabel"
-			:pressed="!showUncompletedSubtasks"
-			@click="toggleShowUncompletedSubtasks">
+			data-subtask-visibility="all"
+			:title="allLabel"
+			:aria-label="allLabel"
+			:pressed="!showAllSubtasks"
+			@click="toggleShowAllSubtasks">
 			<template #icon>
-				<FileTree v-if="showUncompletedSubtasks" :size="20" />
+				<FileTree v-if="showAllSubtasks" :size="20" />
 				<FileTreeOutline v-else :size="20" />
 			</template>
 		</NcButton>
@@ -71,7 +71,7 @@ export default {
 	computed: {
 		...mapGetters({
 			showCompletedSubtasks: 'showCompletedSubtasks',
-			showUncompletedSubtasks: 'showUncompletedSubtasks',
+			showAllSubtasks: 'showAllSubtasks',
 		}),
 
 		completedLabel() {
@@ -80,16 +80,16 @@ export default {
 				: t('tasks', 'Show closed subtasks')
 		},
 
-		uncompletedLabel() {
-			return this.showUncompletedSubtasks
-				? t('tasks', 'Hide uncompleted subtasks')
-				: t('tasks', 'Show uncompleted subtasks')
+		allLabel() {
+			return this.showAllSubtasks
+				? t('tasks', 'Hide subtasks')
+				: t('tasks', 'Show subtasks')
 		},
 	},
 	methods: {
 		...mapMutations([
 			'toggleShowCompletedSubtasks',
-			'toggleShowUncompletedSubtasks',
+			'toggleShowAllSubtasks',
 		]),
 	},
 }
