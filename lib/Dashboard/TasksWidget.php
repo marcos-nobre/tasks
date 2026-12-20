@@ -26,7 +26,9 @@ declare(strict_types=1);
 namespace OCA\Tasks\Dashboard;
 
 use OCA\Tasks\AppInfo\Application;
+use OCA\Tasks\Service\SettingsService;
 use OCP\Dashboard\IWidget;
+use OCP\IInitialStateService;
 use OCP\IL10N;
 
 class TasksWidget implements IWidget {
@@ -36,11 +38,25 @@ class TasksWidget implements IWidget {
 	private $l10n;
 
 	/**
+	 * @var SettingsService
+	 */
+	private $settingsService;
+
+	/**
+	 * @var IInitialStateService
+	 */
+	private $initialStateService;
+
+	/**
 	 * TasksWidget constructor.
 	 * @param IL10N $l10n
+	 * @param SettingsService $settingsService
+	 * @param IInitialStateService $initialStateService
 	 */
-	public function __construct(IL10N $l10n) {
+	public function __construct(IL10N $l10n, SettingsService $settingsService, IInitialStateService $initialStateService) {
 		$this->l10n = $l10n;
+		$this->settingsService = $settingsService;
+		$this->initialStateService = $initialStateService;
 	}
 
 	/**
@@ -82,8 +98,22 @@ class TasksWidget implements IWidget {
 	 * @inheritDoc
 	 */
 	public function load(): void {
+		$this->provideSettingsInitialState();
+
 		\OCP\Util::addScript('tasks', 'tasks-dashboard');
 		\OCP\Util::addStyle('tasks', 'tasks-dashboard');
 		\OCP\Util::addStyle('tasks', 'tasks-icon');
+	}
+
+	/**
+	 * Provide the user settings so the dashboard widget honors preferences
+	 * such as the completion sound, just like the main app does.
+	 */
+	protected function provideSettingsInitialState(): void {
+		$settings = $this->settingsService->get();
+
+		foreach ($settings as $setting => $value) {
+			$this->initialStateService->provideInitialState(Application::APP_ID, $setting, $value);
+		}
 	}
 }
