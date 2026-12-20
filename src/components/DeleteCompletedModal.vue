@@ -151,7 +151,8 @@ export default {
 		},
 		deleteCompletedTasks() {
 			this.tasks.map(
-				(task) => this.deleteTask({ task, dav: true }),
+				// Play the deletion sound once for the whole bulk action.
+				(task, index) => this.deleteTask({ task, dav: true, notify: index === 0 }),
 			)
 		},
 	},

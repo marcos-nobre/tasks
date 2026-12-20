@@ -67,6 +67,9 @@ class SettingsServiceTest extends TestCase {
 			'dailyEnergy' => 25,
 			'loadCompletedOnStart' => false,
 			'completedMonths' => 3,
+			'completionSoundEnabled' => true,
+			'completionSound' => 'bubble-medium',
+			'deletionSoundEnabled' => true,
 			'calendarEnabled' => true,
 			'showTasks' => true,
 			'calendarView' => 'dayGridMonth'
@@ -145,6 +148,27 @@ class SettingsServiceTest extends TestCase {
 			],
 			[
 				$this->userId,
+				$this->appName,
+				'various_completionSoundEnabled',
+				'1',
+				'1'
+			],
+			[
+				$this->userId,
+				$this->appName,
+				'various_completionSound',
+				'bubble-medium',
+				'bubble-medium'
+			],
+			[
+				$this->userId,
+				$this->appName,
+				'various_deletionSoundEnabled',
+				'1',
+				'1'
+			],
+			[
+				$this->userId,
 				'calendar',
 				'showTasks',
 				'yes',
@@ -193,6 +217,153 @@ class SettingsServiceTest extends TestCase {
 		$result = $this->settingsService->get();
 
 		$this->assertEquals($return, $result);
+	}
+
+	public function testGetFallsBackToDefaultCompletionSound() {
+		$userValueMap = [
+			[
+				$this->userId,
+				$this->appName,
+				'various_defaultCalendarId',
+				'',
+				'personal'
+			],
+			[
+				$this->userId,
+				$this->appName,
+				'various_showHidden',
+				false,
+				false
+			],
+			[
+				$this->userId,
+				$this->appName,
+				'various_sortOrder',
+				'default',
+				'default'
+			],
+			[
+				$this->userId,
+				$this->appName,
+				'various_sortDirection',
+				false,
+				false
+			],
+			[
+				$this->userId,
+				$this->appName,
+				'various_allDay',
+				false,
+				false
+			],
+			[
+				$this->userId,
+				$this->appName,
+				'various_initialRoute',
+				'/collections/all',
+				'/collections/all'
+			],
+			[
+				$this->userId,
+				$this->appName,
+				'various_energyEnabled',
+				'0',
+				'0'
+			],
+			[
+				$this->userId,
+				$this->appName,
+				'various_dailyEnergy',
+				25,
+				25
+			],
+			[
+				$this->userId,
+				$this->appName,
+				'various_loadCompletedOnStart',
+				'0',
+				'0'
+			],
+			[
+				$this->userId,
+				$this->appName,
+				'various_completedMonths',
+				3,
+				3
+			],
+			[
+				$this->userId,
+				$this->appName,
+				'various_completionSoundEnabled',
+				'1',
+				'0'
+			],
+			[
+				$this->userId,
+				$this->appName,
+				'various_completionSound',
+				'bubble-medium',
+				'not-a-sound'
+			],
+			[
+				$this->userId,
+				$this->appName,
+				'various_deletionSoundEnabled',
+				'1',
+				'0'
+			],
+			[
+				$this->userId,
+				'calendar',
+				'showTasks',
+				'yes',
+				'yes'
+			],
+			[
+				$this->userId,
+				'calendar',
+				'currentView',
+				'dayGridMonth',
+				'dayGridMonth'
+			]
+		];
+
+		$appValueMap = [
+			[
+				'calendar',
+				'currentView',
+				'dayGridMonth',
+				'dayGridMonth'
+			],
+			[
+				'calendar',
+				'showTasks',
+				'yes',
+				'yes'
+			]
+		];
+
+		$this->config->expects($this->any())
+			->method('getUserValue')
+			->will(
+				$this->returnValueMap($userValueMap)
+			);
+
+		$this->config->expects($this->any())
+			->method('getAppValue')
+			->will(
+				$this->returnValueMap($appValueMap)
+			);
+
+		$this->appManager->expects($this->any())
+			->method('isEnabledForUser')
+			->willReturn(true);
+
+		$result = $this->settingsService->get();
+
+		$this->assertEquals('bubble-medium', $result['completionSound']);
+		$this->assertFalse($result['completionSoundEnabled']);
+		$this->assertFalse($result['deletionSoundEnabled']);
 	}
 
 

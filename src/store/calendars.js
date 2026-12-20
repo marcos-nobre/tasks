@@ -39,6 +39,7 @@ import moment from '@nextcloud/moment'
 import { breakRelatedCycles, isParentInList, searchSubTasks } from './storeHelper.js'
 import { findVTODObyState } from './cdav-requests.js'
 import { detectColor, uidToHexColor } from '../utils/color.js'
+import { playTaskDeletionSound } from '../utils/soundEffects.js'
 import { mapCDavObjectToCalendarObject } from '../models/calendarObject.js'
 
 const calendarModel = {
@@ -696,6 +697,8 @@ const actions = {
 	 * @return {Promise}
 	 */
 	async deleteCalendarPermanently(context, { calendar }) {
+		playTaskDeletionSound(context.rootState?.settings?.settings)
+
 		await calendar.delete({
 			'X-NC-CalDAV-No-Trashbin': 1,
 		})
@@ -769,6 +772,8 @@ const actions = {
 	 * @return {Promise<void>}
 	 */
 	async deleteCalendarObjectPermanently(context, { vobject }) {
+		playTaskDeletionSound(context.rootState?.settings?.settings)
+
 		await vobject.dav.delete({
 			'X-NC-CalDAV-No-Trashbin': 1,
 		})

@@ -152,6 +152,7 @@ import { mapGetters, mapActions } from 'vuex'
 
 import { getDraggedTaskUris } from '../../utils/taskSelection.js'
 import { claimTaskDragDrop, revealTaskDragItems } from '../../utils/taskDragFeedback.js'
+import { playTaskDeletionSound } from '../../utils/soundEffects.js'
 
 const CD_DURATION = 7
 
@@ -478,6 +479,10 @@ export default {
 		 * Deletes or unshares the calendar
 		 */
 		scheduleDelete() {
+			if (!this.calendar.isSharedWithMe) {
+				// Unsharing a shared list is not a deletion.
+				playTaskDeletionSound(this.$store.state.settings?.settings)
+			}
 			this.deleteInterval = setInterval(() => {
 				this.countdown--
 				if (this.countdown < 0) {

@@ -120,6 +120,9 @@ export default {
 		},
 	},
 	mounted() {
+		// Load the user settings so preferences like the completion sound are
+		// known in the dashboard widget as well.
+		this.$store.dispatch('loadSettings')
 		this.initializeEnvironment()
 	},
 	methods: {

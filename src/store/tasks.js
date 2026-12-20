@@ -35,6 +35,7 @@ import moment from '@nextcloud/moment'
 
 import ICAL from 'ical.js'
 import { randomUUID } from '../utils/crypto.js'
+import { playTaskCompletionSound, playTaskDeletionSound } from '../utils/soundEffects.js'
 import { computeSubtaskCompletion, MAX_SUBTASK_COMPLETE } from '../utils/subtaskCompletion.js'
 import { parseTaskKeywords } from '../utils/taskKeywords.js'
 
@@ -1162,8 +1163,9 @@ const actions = {
 	 * @param {Task} data.task The task to delete
 	 * @param {boolean} [data.dav] Trigger a dav deletion
 	 * @param {boolean} [data.skipParentSync] Do not update the parent task after deleting
+	 * @param {boolean} [data.notify] Whether to play the deletion sound (only for user deletions)
 	 */
-	async deleteTask(context, { task, dav = true, skipParentSync = false }) {
+	async deleteTask(context, { task, dav = true, skipParentSync = false, notify = true }) {
 		// Don't try to delete tasks in read-only calendars
 		if (task.calendar.readOnly) {
 			return
@@ -1171,6 +1173,10 @@ const actions = {
 		// Don't delete tasks in shared calendars with access class not PUBLIC
 		if (task.calendar.isSharedWithMe && task.class !== 'PUBLIC') {
 			return
+		}
+
+		if (notify) {
+			playTaskDeletionSound(context.rootState?.settings?.settings)
 		}
 
 		// Clear task from deletion array
@@ -1200,7 +1206,7 @@ const actions = {
 		}
 		// Delete all subtasks first
 		await Promise.all(Object.values(task.subTasks).map(async (subTask) => {
-			await context.dispatch('deleteTask', { task: subTask, dav: true, skipParentSync: true })
+			await context.dispatch('deleteTask', { task: subTask, dav: true, skipParentSync: true, notify: false })
 		}))
 		// Only local delete if the task does not exist on the server
 		if (task.dav && dav) {
@@ -1234,6 +1240,9 @@ const actions = {
 			return
 		}
 
+		// Play the deletion sound right away; the countdown deletes silently later.
+		playTaskDeletionSound(context.rootState?.settings?.settings)
+
 		context.commit('addTaskForDeletion', { task })
 		context.commit('setTaskDeleteCountdown', { task, countdown: 7 })
 		// Start the delete timeout if it is not running
@@ -1242,7 +1251,7 @@ const actions = {
 				Object.values(context.state.deletedTasks).forEach(task => {
 					context.commit('setTaskDeleteCountdown', { task, countdown: --task.deleteCountdown })
 					if (task.deleteCountdown <= 0) {
-						context.dispatch('deleteTask', { task, dav: true })
+						context.dispatch('deleteTask', { task, dav: true, notify: false })
 					}
 				})
 			}, 1000)
@@ -1433,11 +1442,17 @@ const actions = {
 	 * @param {boolean} [data.propagateParent] Whether to update the parent task afterwards
 	 * @param {boolean} [data.reopenSubtasks] Whether to reopen all subtasks (user unmarking the task)
 	 * @param {Array<string>} [data.syncChain] Uids already updated while propagating upwards
+	 * @param {boolean} [data.notify] Whether to play the completion sound (only for user completions)
 	 */
-	async setPercentComplete(context, { task, complete, propagateParent = true, reopenSubtasks = false, syncChain = [] }) {
+	async setPercentComplete(context, { task, complete, propagateParent = true, reopenSubtasks = false, syncChain = [], notify = true }) {
 		complete = Number(complete)
 		if (hasCompletionState(task, complete)) {
 			return
+		}
+		// Play before the first await so the browser still counts this as user
+		// initiated audio playback.
+		if (notify && complete === 100 && !task.completed) {
+			playTaskCompletionSound(context.rootState?.settings?.settings)
 		}
 		if (complete < 100) {
 			if (reopenSubtasks && complete === 0) {
@@ -1458,7 +1473,7 @@ const actions = {
 			// complete all sub tasks
 			await Promise.all(Object.values(task.subTasks || {}).map(async (subTask) => {
 				if (!subTask.closed) {
-					await context.dispatch('setPercentComplete', { task: subTask, complete: 100, propagateParent: false })
+					await context.dispatch('setPercentComplete', { task: subTask, complete: 100, propagateParent: false, notify: false })
 				}
 			}))
 
@@ -1552,7 +1567,7 @@ const actions = {
 		if (hasCompletionState(task, complete)) {
 			return
 		}
-		await context.dispatch('setPercentComplete', { task, complete, propagateParent, syncChain })
+		await context.dispatch('setPercentComplete', { task, complete, propagateParent, syncChain, notify: false })
 	},
 
 	/**
@@ -1878,11 +1893,14 @@ const actions = {
 			}))
 		}
 		if (status === 'COMPLETED') {
+			if (!task.completed) {
+				playTaskCompletionSound(context.rootState?.settings?.settings)
+			}
 			// Completing a task also completes its open subtasks, matching the
 			// completion percentage cascade.
 			await Promise.all(Object.values(task.subTasks || {}).map(async (subTask) => {
 				if (!subTask.closed) {
-					await context.dispatch('setPercentComplete', { task: subTask, complete: 100, propagateParent: false })
+					await context.dispatch('setPercentComplete', { task: subTask, complete: 100, propagateParent: false, notify: false })
 				}
 			}))
 		}
@@ -1939,17 +1957,21 @@ const actions = {
 	 */
 	async setCompletedDate(context, { task, completedDate }) {
 		const previousCompletedDate = task.completedDate
+		const wasCompleted = task.completed
 		context.commit('setCompletedDate', { task, completedDate })
 		// The mutation ignores completion dates in the future, so only complete
 		// the subtasks when the date was actually applied.
 		const dateApplied = !completedDate || task.completedDate !== previousCompletedDate
 		if (dateApplied && completedDate && task.completed) {
+			if (!wasCompleted) {
+				playTaskCompletionSound(context.rootState?.settings?.settings)
+			}
 			// Setting the completed date completes the task, so complete its open
 			// subtasks as well.
 			const openSubtasks = Object.values(task.subTasks || {}).filter(subTask => !subTask.closed)
 			if (openSubtasks.length > 0) {
 				await Promise.all(openSubtasks.map(async (subTask) => {
-					await context.dispatch('setPercentComplete', { task: subTask, complete: 100, propagateParent: false })
+					await context.dispatch('setPercentComplete', { task: subTask, complete: 100, propagateParent: false, notify: false })
 				}))
 			}
 		}
@@ -2068,7 +2090,7 @@ const actions = {
 				parent.subTasks[task.uid] = task
 				// If the parent is completed, we complete the task
 				if (parent.completed) {
-					await context.dispatch('setPercentComplete', { task, complete: 100, propagateParent: false })
+					await context.dispatch('setPercentComplete', { task, complete: 100, propagateParent: false, notify: false })
 				}
 			}
 			// We have to send an update.
