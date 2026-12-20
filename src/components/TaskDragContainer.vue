@@ -75,6 +75,7 @@ export default {
 				getSelectedUris: () => this.getSelectedTasks().map(task => task.uri),
 				getSelectionCount: () => this.selectedTaskKeys.length,
 				getSelectedElements: () => this.getSelectedElements(),
+				getSelectedTasks: () => this.getSelectedTasks(),
 				startDrag: (dataTransfer, pointer) => this.startSelectionDrag(dataTransfer, pointer),
 				clearSelection: () => this.clearSelection(),
 			},
@@ -325,8 +326,8 @@ export default {
 				return
 			}
 			// Keep the selection when interacting with the bulk action menu,
-			// its dialogs or its popovers and select dropdowns.
-			if (event.target?.closest?.('[data-tasks-selection-menu], .v-popper__popper, .vs__dropdown-menu, .dp__outer_menu_wrap, .modal-mask')) {
+			// the context menu, their dialogs or their popovers and select dropdowns.
+			if (event.target?.closest?.('[data-tasks-selection-menu], [data-tasks-context-menu], .v-popper__popper, .vs__dropdown-menu, .dp__outer_menu_wrap, .modal-mask')) {
 				return
 			}
 			// Keep the selection only when one of the task items of this list was clicked.

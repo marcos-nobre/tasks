@@ -86,3 +86,16 @@ export function clampContextMenuPosition({
 export function hasContextMenuOptions(task) {
 	return isTaskBulkEditable(task)
 }
+
+/**
+ * Checks whether the bulk context menu has any option for the selection.
+ *
+ * Only tasks which can be edited are processed by the bulk actions, so a
+ * selection of read-only tasks would have an empty context menu.
+ *
+ * @param {Array<object>} tasks The selected tasks
+ * @return {boolean} If the context menu should be shown
+ */
+export function hasBulkContextMenuOptions(tasks) {
+	return (Array.isArray(tasks) ? tasks : []).some(isTaskBulkEditable)
+}

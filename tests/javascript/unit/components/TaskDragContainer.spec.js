@@ -391,6 +391,8 @@ describe('TaskDragContainer.vue', () => {
 		wrapper.vm.selectedTaskKeys = [keys[2], keys[0]]
 		expect(wrapper.vm.showSelectionMenu).toBe(true)
 		expect(wrapper.vm.selectedTasks.map(task => task.key)).toEqual([keys[0], keys[2]])
+		expect(wrapper.vm.$.provides.taskDragSelection.getSelectedTasks().map(task => task.key))
+			.toEqual([keys[0], keys[2]])
 
 		wrapper.unmount()
 	})
@@ -426,6 +428,10 @@ describe('TaskDragContainer.vue', () => {
 		menu.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
 		expect(wrapper.vm.selectedTaskKeys).toEqual([keys[0], keys[1]])
 
+		const contextMenu = appendElement('div', null, 'data-tasks-context-menu')
+		contextMenu.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+		expect(wrapper.vm.selectedTaskKeys).toEqual([keys[0], keys[1]])
+
 		const popper = appendElement('div', 'v-popper__popper')
 		popper.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
 		expect(wrapper.vm.selectedTaskKeys).toEqual([keys[0], keys[1]])
@@ -446,6 +452,7 @@ describe('TaskDragContainer.vue', () => {
 		document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
 		expect(wrapper.vm.selectedTaskKeys).toEqual([])
 
+		contextMenu.remove()
 		menu.remove()
 		popper.remove()
 		dropdown.remove()
