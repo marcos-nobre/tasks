@@ -1240,6 +1240,9 @@ const actions = {
 			return
 		}
 
+		// Play the deletion sound right away; the countdown deletes silently later.
+		playTaskDeletionSound(context.rootState?.settings?.settings)
+
 		context.commit('addTaskForDeletion', { task })
 		context.commit('setTaskDeleteCountdown', { task, countdown: 7 })
 		// Start the delete timeout if it is not running
@@ -1248,7 +1251,7 @@ const actions = {
 				Object.values(context.state.deletedTasks).forEach(task => {
 					context.commit('setTaskDeleteCountdown', { task, countdown: --task.deleteCountdown })
 					if (task.deleteCountdown <= 0) {
-						context.dispatch('deleteTask', { task, dav: true })
+						context.dispatch('deleteTask', { task, dav: true, notify: false })
 					}
 				})
 			}, 1000)

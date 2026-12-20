@@ -1350,7 +1350,7 @@ describe('store/tasks - deletion sound', () => {
 		expect(soundState.playTaskDeletionSound).not.toHaveBeenCalled()
 	})
 
-	it('plays the deletion sound only when the scheduled countdown finishes', async () => {
+	it('plays the deletion sound when the deletion is scheduled', async () => {
 		vi.useFakeTimers()
 		try {
 			const { context, createParent } = createSubtaskStoreContext()
@@ -1359,33 +1359,44 @@ describe('store/tasks - deletion sound', () => {
 			const task = createParent({ uid: 'scheduled-delete', complete: 0 })
 
 			await actions.scheduleTaskDeletion(context, task)
-			expect(soundState.playTaskDeletionSound).not.toHaveBeenCalled()
-
-			await vi.advanceTimersByTimeAsync(6000)
-			expect(soundState.playTaskDeletionSound).not.toHaveBeenCalled()
-
-			await vi.advanceTimersByTimeAsync(1000)
 			expect(soundState.playTaskDeletionSound).toHaveBeenCalledTimes(1)
 			expect(soundState.playTaskDeletionSound).toHaveBeenCalledWith(settings)
+
+			// The countdown removes the task silently afterwards.
+			await vi.advanceTimersByTimeAsync(7000)
+			expect(context.dispatch).toHaveBeenCalledWith('deleteTask', { task, dav: true, notify: false })
+			expect(soundState.playTaskDeletionSound).toHaveBeenCalledTimes(1)
 		} finally {
 			vi.useRealTimers()
 		}
 	})
 
-	it('does not play when a scheduled deletion is cancelled', async () => {
+	it('plays only once when a scheduled deletion is cancelled', async () => {
 		vi.useFakeTimers()
 		try {
 			const { context, createParent } = createSubtaskStoreContext()
 			const task = createParent({ uid: 'cancelled-delete', complete: 0 })
 
 			await actions.scheduleTaskDeletion(context, task)
+			expect(soundState.playTaskDeletionSound).toHaveBeenCalledTimes(1)
+
 			await vi.advanceTimersByTimeAsync(3000)
 			await actions.clearTaskDeletion(context, task)
 			await vi.advanceTimersByTimeAsync(7000)
 
-			expect(soundState.playTaskDeletionSound).not.toHaveBeenCalled()
+			expect(soundState.playTaskDeletionSound).toHaveBeenCalledTimes(1)
 		} finally {
 			vi.useRealTimers()
 		}
+	})
+
+	it('does not play when scheduling a deletion in a read-only calendar', async () => {
+		const { context, calendar, createParent } = createSubtaskStoreContext()
+		calendar.readOnly = true
+		const task = createParent({ complete: 0 })
+
+		await actions.scheduleTaskDeletion(context, task)
+
+		expect(soundState.playTaskDeletionSound).not.toHaveBeenCalled()
 	})
 })
