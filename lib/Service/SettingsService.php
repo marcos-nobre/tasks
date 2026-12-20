@@ -27,7 +27,7 @@ use OCP\IConfig;
 
 class SettingsService {
 	/**
-	 * Completion sounds shipped in img/sounds.
+	 * Completion sounds shipped in sounds/.
 	 * Keep in sync with src/utils/soundEffects.js.
 	 */
 	private const COMPLETION_SOUNDS = [

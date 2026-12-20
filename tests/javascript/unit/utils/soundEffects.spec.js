@@ -104,9 +104,9 @@ describe('utils/soundEffects', () => {
 	})
 
 	it('builds the static sound URL for the selected sound', () => {
-		expect(getCompletionSoundUrl('beep')).toBe('/apps/tasks/img/sounds/beep.wav')
-		expect(getCompletionSoundUrl('coin-collect')).toBe('/apps/tasks/img/sounds/coin-collect.wav')
-		expect(getCompletionSoundUrl('unknown')).toBe(`/apps/tasks/img/sounds/${DEFAULT_COMPLETION_SOUND}.wav`)
+		expect(getCompletionSoundUrl('beep')).toBe('/apps/tasks/sounds/beep.wav')
+		expect(getCompletionSoundUrl('coin-collect')).toBe('/apps/tasks/sounds/coin-collect.wav')
+		expect(getCompletionSoundUrl('unknown')).toBe(`/apps/tasks/sounds/${DEFAULT_COMPLETION_SOUND}.wav`)
 	})
 
 	it('plays the selected sound file', () => {
@@ -116,7 +116,7 @@ describe('utils/soundEffects', () => {
 		playCompletionSound('coin-collect')
 
 		expect(AudioStub).toHaveBeenCalledTimes(1)
-		expect(AudioStub).toHaveBeenCalledWith('/apps/tasks/img/sounds/coin-collect.wav')
+		expect(AudioStub).toHaveBeenCalledWith('/apps/tasks/sounds/coin-collect.wav')
 		expect(AudioStub.play).toHaveBeenCalledTimes(1)
 	})
 
@@ -162,7 +162,7 @@ describe('utils/soundEffects', () => {
 
 		playTaskCompletionSound({ completionSoundEnabled: true, completionSound: 'beep' })
 
-		expect(AudioStub).toHaveBeenCalledWith('/apps/tasks/img/sounds/beep.wav')
+		expect(AudioStub).toHaveBeenCalledWith('/apps/tasks/sounds/beep.wav')
 		expect(AudioStub.play).toHaveBeenCalledTimes(1)
 	})
 
@@ -172,7 +172,7 @@ describe('utils/soundEffects', () => {
 
 		playTaskCompletionSound({})
 
-		expect(AudioStub).toHaveBeenCalledWith(`/apps/tasks/img/sounds/${DEFAULT_COMPLETION_SOUND}.wav`)
+		expect(AudioStub).toHaveBeenCalledWith(`/apps/tasks/sounds/${DEFAULT_COMPLETION_SOUND}.wav`)
 	})
 
 	it('treats the deletion sound setting as enabled by default', () => {
@@ -186,7 +186,7 @@ describe('utils/soundEffects', () => {
 
 	it('builds the URL of the deletion sound file', () => {
 		expect(DELETE_SOUND).toBe('filedelete')
-		expect(getSoundUrl('filedelete')).toBe('/apps/tasks/img/sounds/filedelete.wav')
+		expect(getSoundUrl('filedelete')).toBe('/apps/tasks/sounds/filedelete.wav')
 	})
 
 	it('plays the deletion sound when enabled', () => {
@@ -196,7 +196,7 @@ describe('utils/soundEffects', () => {
 		playTaskDeletionSound({ deletionSoundEnabled: true })
 
 		expect(AudioStub).toHaveBeenCalledTimes(1)
-		expect(AudioStub).toHaveBeenCalledWith('/apps/tasks/img/sounds/filedelete.wav')
+		expect(AudioStub).toHaveBeenCalledWith('/apps/tasks/sounds/filedelete.wav')
 		expect(AudioStub.play).toHaveBeenCalledTimes(1)
 	})
 
@@ -206,7 +206,7 @@ describe('utils/soundEffects', () => {
 
 		playTaskDeletionSound({})
 
-		expect(AudioStub).toHaveBeenCalledWith('/apps/tasks/img/sounds/filedelete.wav')
+		expect(AudioStub).toHaveBeenCalledWith('/apps/tasks/sounds/filedelete.wav')
 	})
 
 	it('plays nothing when the deletion sound is disabled', () => {
