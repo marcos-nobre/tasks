@@ -38,7 +38,7 @@ class SettingsService {
 		'coin-collect',
 	];
 
-	private const DEFAULT_COMPLETION_SOUND = 'bubble-medium';
+	private const DEFAULT_COMPLETION_SOUND = 'beep';
 
 	/**
 	 * @var ?string

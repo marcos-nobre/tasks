@@ -68,7 +68,7 @@ class SettingsServiceTest extends TestCase {
 			'loadCompletedOnStart' => false,
 			'completedMonths' => 3,
 			'completionSoundEnabled' => true,
-			'completionSound' => 'bubble-medium',
+			'completionSound' => 'beep',
 			'deletionSoundEnabled' => true,
 			'calendarEnabled' => true,
 			'showTasks' => true,
@@ -157,8 +157,8 @@ class SettingsServiceTest extends TestCase {
 				$this->userId,
 				$this->appName,
 				'various_completionSound',
-				'bubble-medium',
-				'bubble-medium'
+				'beep',
+				'beep'
 			],
 			[
 				$this->userId,
@@ -302,7 +302,7 @@ class SettingsServiceTest extends TestCase {
 				$this->userId,
 				$this->appName,
 				'various_completionSound',
-				'bubble-medium',
+				'beep',
 				'not-a-sound'
 			],
 			[
@@ -361,7 +361,7 @@ class SettingsServiceTest extends TestCase {
 
 		$result = $this->settingsService->get();
 
-		$this->assertEquals('bubble-medium', $result['completionSound']);
+		$this->assertEquals('beep', $result['completionSound']);
 		$this->assertFalse($result['completionSoundEnabled']);
 		$this->assertFalse($result['deletionSoundEnabled']);
 	}

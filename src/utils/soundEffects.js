@@ -32,7 +32,7 @@ export const COMPLETION_SOUND_IDS = [
 	'coin-collect',
 ]
 
-export const DEFAULT_COMPLETION_SOUND = 'bubble-medium'
+export const DEFAULT_COMPLETION_SOUND = 'beep'
 
 /**
  * Sound played when a task is deleted. Fixed; not part of the selectable

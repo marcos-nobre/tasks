@@ -115,7 +115,7 @@ describe('AppNavigationSettings.vue', () => {
 			'beep',
 			'coin-collect',
 		])
-		expect(select.element.value).toBe('bubble-medium')
+		expect(select.element.value).toBe('beep')
 		wrapper.unmount()
 	})
 

@@ -60,7 +60,7 @@ const defaultSettings = {
 	loadCompletedOnStart: false,
 	completedMonths: 3,
 	completionSoundEnabled: true,
-	completionSound: 'bubble-medium',
+	completionSound: 'beep',
 	deletionSoundEnabled: true,
 	calendarEnabled: false,
 	showTasks: false,
