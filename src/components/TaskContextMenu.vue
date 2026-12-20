@@ -17,50 +17,94 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 -->
 
 <template>
-	<ul v-if="editable"
+	<ul v-if="hasOptions"
 		ref="menu"
-		v-click-outside="close"
+		v-click-outside="onClickOutside"
 		:style="menuStyle"
 		class="task-context-menu"
 		tabindex="-1"
+		data-tasks-context-menu
 		@contextmenu.prevent>
-		<NcActionButton @click="addSubtask">
-			<template #icon>
-				<Plus :size="20" />
-			</template>
-			{{ t('tasks', 'Add subtask') }}
-		</NcActionButton>
-		<NcActionButton @click="togglePin">
-			<template #icon>
-				<PinOff v-if="task.pinned" :size="20" />
-				<Pin v-else :size="20" />
-			</template>
-			{{ task.pinned ? t('tasks', 'Unpin') : t('tasks', 'Pin') }}
-		</NcActionButton>
-		<NcActionButton @click="duplicate">
-			<template #icon>
-				<ContentDuplicate :size="20" />
-			</template>
-			{{ t('tasks', 'Duplicate task') }}
-		</NcActionButton>
-		<NcActionSeparator />
-		<NcActionButton @click="remove">
-			<template #icon>
-				<TrashCanOutline :size="20" />
-			</template>
-			{{ t('tasks', 'Delete task') }}
-		</NcActionButton>
+		<template v-if="isBulk">
+			<NcActionButton @click="togglePinBulk">
+				<template #icon>
+					<PinOff v-if="allPinned" :size="20" />
+					<Pin v-else :size="20" />
+				</template>
+				{{ allPinned ? t('tasks', 'Unpin tasks') : t('tasks', 'Pin tasks') }}
+			</NcActionButton>
+			<NcActionButton @click="duplicateBulk">
+				<template #icon>
+					<ContentDuplicate :size="20" />
+				</template>
+				{{ t('tasks', 'Duplicate tasks') }}
+			</NcActionButton>
+			<NcActionButton v-if="moveTargets.length > 0" @click="openMoveDialog">
+				<template #icon>
+					<CalendarMultiple :size="20" />
+				</template>
+				{{ t('tasks', 'Move to list') }}
+			</NcActionButton>
+			<NcActionSeparator />
+			<NcActionButton @click="removeBulk">
+				<template #icon>
+					<TrashCanOutline :size="20" />
+				</template>
+				{{ t('tasks', 'Delete tasks') }}
+			</NcActionButton>
+		</template>
+		<template v-else>
+			<NcActionButton @click="addSubtask">
+				<template #icon>
+					<Plus :size="20" />
+				</template>
+				{{ t('tasks', 'Add subtask') }}
+			</NcActionButton>
+			<NcActionButton @click="togglePin">
+				<template #icon>
+					<PinOff v-if="task.pinned" :size="20" />
+					<Pin v-else :size="20" />
+				</template>
+				{{ task.pinned ? t('tasks', 'Unpin') : t('tasks', 'Pin') }}
+			</NcActionButton>
+			<NcActionButton @click="duplicate">
+				<template #icon>
+					<ContentDuplicate :size="20" />
+				</template>
+				{{ t('tasks', 'Duplicate task') }}
+			</NcActionButton>
+			<NcActionSeparator />
+			<NcActionButton @click="remove">
+				<template #icon>
+					<TrashCanOutline :size="20" />
+				</template>
+				{{ t('tasks', 'Delete task') }}
+			</NcActionButton>
+		</template>
+		<Teleport to="body">
+			<TaskBulkMoveDialog v-if="activeDialog === 'move'"
+				:calendars="moveTargets"
+				@close="close"
+				@apply="applyMoveAndClose" />
+		</Teleport>
 	</ul>
 </template>
 
 <script>
-import { isTaskBulkEditable } from '../utils/taskBulkActions.js'
+import TaskBulkMoveDialog from './TaskBulk/TaskBulkMoveDialog.vue'
+import {
+	areAllPinned,
+	getBulkMoveTargets,
+	getSelectedRootTasks,
+	isTaskBulkEditable,
+} from '../utils/taskBulkActions.js'
 import { clampContextMenuPosition } from '../utils/taskContextMenu.js'
 
 import { translate as t } from '@nextcloud/l10n'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActionSeparator from '@nextcloud/vue/components/NcActionSeparator'
 
+import CalendarMultiple from 'vue-material-design-icons/CalendarMultiple.vue'
 import ContentDuplicate from 'vue-material-design-icons/ContentDuplicate.vue'
 import Pin from 'vue-material-design-icons/Pin.vue'
 import PinOff from 'vue-material-design-icons/PinOff.vue'
@@ -68,7 +112,7 @@ import Plus from 'vue-material-design-icons/Plus.vue'
 import TrashCanOutline from 'vue-material-design-icons/TrashCanOutline.vue'
 
 import { vOnClickOutside as ClickOutside } from '@vueuse/components'
-import { mapActions } from 'vuex'
+import { mapActions, mapGetters } from 'vuex'
 
 export default {
 	name: 'TaskContextMenu',
@@ -76,13 +120,21 @@ export default {
 		ClickOutside,
 	},
 	components: {
+		CalendarMultiple,
 		ContentDuplicate,
 		NcActionButton,
 		NcActionSeparator,
 		Pin,
 		PinOff,
 		Plus,
+		TaskBulkMoveDialog,
 		TrashCanOutline,
+	},
+	inject: {
+		taskDragSelection: {
+			from: 'taskDragSelection',
+			default: null,
+		},
 	},
 	props: {
 		/**
@@ -91,6 +143,13 @@ export default {
 		task: {
 			type: Object,
 			required: true,
+		},
+		/**
+		 * The selected tasks when the menu targets a multi selection
+		 */
+		tasks: {
+			type: Array,
+			default: null,
 		},
 		/**
 		 * The horizontal position of the context menu
@@ -107,9 +166,10 @@ export default {
 			default: 0,
 		},
 	},
-	emits: ['addSubtask', 'close'],
+	emits: ['addSubtask', 'clearSelection', 'close'],
 	data() {
 		return {
+			activeDialog: null,
 			position: {
 				left: this.x,
 				top: this.y,
@@ -117,6 +177,20 @@ export default {
 		}
 	},
 	computed: {
+		...mapGetters({
+			getTaskByUid: 'getTaskByUid',
+			writableCalendars: 'getSortedWritableCalendars',
+		}),
+
+		/**
+		 * Whether the menu acts on a multi selection
+		 *
+		 * @return {boolean} If the menu shows the bulk options
+		 */
+		isBulk() {
+			return Array.isArray(this.tasks) && this.tasks.length > 1
+		},
+
 		/**
 		 * Whether the task may be edited, so the menu has options to show
 		 *
@@ -124,6 +198,51 @@ export default {
 		 */
 		editable() {
 			return isTaskBulkEditable(this.task)
+		},
+
+		/**
+		 * The selected tasks which may be edited
+		 *
+		 * @return {Array<object>} The editable tasks
+		 */
+		bulkEditableTasks() {
+			return this.isBulk ? this.tasks.filter(isTaskBulkEditable) : []
+		},
+
+		/**
+		 * The editable selected tasks without the descendants of selected tasks
+		 *
+		 * @return {Array<object>} The editable root tasks
+		 */
+		bulkRootTasks() {
+			return getSelectedRootTasks(this.bulkEditableTasks, this.getTaskByUid)
+		},
+
+		/**
+		 * Whether the menu has any option to show
+		 *
+		 * @return {boolean} If the menu should be shown
+		 */
+		hasOptions() {
+			return this.isBulk ? this.bulkEditableTasks.length > 0 : this.editable
+		},
+
+		/**
+		 * Whether all editable selected tasks are pinned
+		 *
+		 * @return {boolean} If all tasks are pinned
+		 */
+		allPinned() {
+			return areAllPinned(this.bulkEditableTasks)
+		},
+
+		/**
+		 * The lists the selected tasks can be moved to
+		 *
+		 * @return {Array<object>} The target lists
+		 */
+		moveTargets() {
+			return getBulkMoveTargets(this.writableCalendars, this.bulkRootTasks)
 		},
 
 		menuStyle() {
@@ -160,6 +279,7 @@ export default {
 
 		...mapActions([
 			'duplicateTask',
+			'moveTask',
 			'scheduleTaskDeletion',
 			'togglePinned',
 		]),
@@ -183,12 +303,22 @@ export default {
 		},
 
 		/**
+		 * Closes the menu on click outside, unless a dialog is open.
+		 */
+		onClickOutside() {
+			if (this.activeDialog !== null) {
+				return
+			}
+			this.close()
+		},
+
+		/**
 		 * Closes the menu on Escape, keeping the key from closing the selection.
 		 *
 		 * @param {object} event The keydown event
 		 */
 		onDocumentKeydown(event) {
-			if (event.key !== 'Escape') {
+			if (this.activeDialog !== null || event.key !== 'Escape') {
 				return
 			}
 			event.stopPropagation()
@@ -201,7 +331,7 @@ export default {
 		 * @param {object} event The contextmenu event
 		 */
 		onDocumentContextMenu(event) {
-			if (this.$refs.menu?.contains?.(event.target)) {
+			if (this.activeDialog !== null || this.$refs.menu?.contains?.(event.target)) {
 				return
 			}
 			this.close()
@@ -252,6 +382,91 @@ export default {
 			const task = this.task
 			this.close()
 			await this.scheduleTaskDeletion(task)
+		},
+
+		/**
+		 * Runs a bulk action sequentially and clears the selection afterwards.
+		 *
+		 * The menu closes before the first await, so the selection is
+		 * captured beforehand and the closing menu does not keep it.
+		 *
+		 * @param {Array<object>} tasks The tasks to process
+		 * @param {Function} action The action to run for each task
+		 * @return {Promise}
+		 */
+		async runBulk(tasks, action) {
+			const targets = [...tasks]
+			const selection = this.taskDragSelection
+			this.close()
+			try {
+				for (const task of targets) {
+					await action(task)
+				}
+			} finally {
+				if (selection?.clearSelection) {
+					selection.clearSelection()
+				} else {
+					this.$emit('clearSelection')
+				}
+			}
+		},
+
+		/**
+		 * Pins the unpinned selected tasks or unpins the pinned ones.
+		 *
+		 * @return {Promise}
+		 */
+		async togglePinBulk() {
+			const unpin = this.allPinned
+			const targets = this.bulkEditableTasks.filter(task => {
+				return unpin ? task.pinned : !task.pinned
+			})
+			const togglePinned = this.togglePinned
+			await this.runBulk(targets, task => togglePinned(task))
+		},
+
+		/**
+		 * Duplicates the selected root tasks.
+		 *
+		 * @return {Promise}
+		 */
+		async duplicateBulk() {
+			const duplicateTask = this.duplicateTask
+			await this.runBulk(this.bulkRootTasks, task => duplicateTask({ task }))
+		},
+
+		/**
+		 * Schedules the selected root tasks for deletion.
+		 *
+		 * @return {Promise}
+		 */
+		async removeBulk() {
+			const scheduleTaskDeletion = this.scheduleTaskDeletion
+			await this.runBulk(this.bulkRootTasks, task => scheduleTaskDeletion(task))
+		},
+
+		/**
+		 * Opens the dialog to move the selected tasks to another list.
+		 */
+		openMoveDialog() {
+			this.activeDialog = 'move'
+		},
+
+		/**
+		 * Moves the selected root tasks to the chosen list and closes the menu.
+		 *
+		 * @param {object} calendar The target calendar
+		 * @return {Promise}
+		 */
+		async applyMoveAndClose(calendar) {
+			this.activeDialog = null
+			if (!calendar) {
+				this.close()
+				return
+			}
+			const tasks = this.bulkRootTasks.filter(task => task.calendar?.id !== calendar.id)
+			const moveTask = this.moveTask
+			await this.runBulk(tasks, task => moveTask({ task, calendar }))
 		},
 	},
 }

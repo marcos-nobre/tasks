@@ -19,6 +19,7 @@
 import {
 	clampContextMenuPosition,
 	getContextMenuCoordinates,
+	hasBulkContextMenuOptions,
 	hasContextMenuOptions,
 } from '../../../../src/utils/taskContextMenu.js'
 
@@ -126,6 +127,43 @@ describe('utils/taskContextMenu.js', () => {
 
 		it('offers no options without a task', () => {
 			expect(hasContextMenuOptions(null)).toBe(false)
+		})
+	})
+
+	describe('hasBulkContextMenuOptions', () => {
+		const createTask = ({
+			readOnly = false,
+			isSharedWithMe = false,
+			class: taskClass = 'PUBLIC',
+		} = {}) => ({
+			calendar: { readOnly, isSharedWithMe },
+			class: taskClass,
+		})
+
+		it('offers the options when at least one selected task is editable', () => {
+			expect(hasBulkContextMenuOptions([
+				createTask({ readOnly: true }),
+				createTask(),
+			])).toBe(true)
+		})
+
+		it('offers no options for read-only selections', () => {
+			expect(hasBulkContextMenuOptions([
+				createTask({ readOnly: true }),
+				createTask({ readOnly: true }),
+			])).toBe(false)
+		})
+
+		it('offers no options for private tasks in shared calendars', () => {
+			expect(hasBulkContextMenuOptions([
+				createTask({ isSharedWithMe: true, class: 'PRIVATE' }),
+			])).toBe(false)
+		})
+
+		it('offers no options for empty or missing selections', () => {
+			expect(hasBulkContextMenuOptions([])).toBe(false)
+			expect(hasBulkContextMenuOptions(null)).toBe(false)
+			expect(hasBulkContextMenuOptions(undefined)).toBe(false)
 		})
 	})
 })

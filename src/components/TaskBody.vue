@@ -213,6 +213,7 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 		<Teleport to="body">
 			<TaskContextMenu v-if="contextMenu.open"
 				:task="task"
+				:tasks="contextMenu.tasks"
 				:x="contextMenu.x"
 				:y="contextMenu.y"
 				@close="closeContextMenu"
@@ -261,7 +262,11 @@ import { mapGetters, mapActions, mapMutations } from 'vuex'
 import { formatEnergy } from '../utils/energy.js'
 import { textToTask } from '../utils/textToTask.js'
 import { TASK_SELECTION_MIME } from '../utils/taskSelection.js'
-import { getContextMenuCoordinates, hasContextMenuOptions } from '../utils/taskContextMenu.js'
+import {
+	getContextMenuCoordinates,
+	hasBulkContextMenuOptions,
+	hasContextMenuOptions,
+} from '../utils/taskContextMenu.js'
 import CreateMultipleTasksDialog from './CreateMultipleTasksDialog.vue'
 
 export default {
@@ -320,7 +325,7 @@ export default {
 			showCreateMultipleTasksModal: false,
 			multipleTasks: { numberOfTasks: 0, tasks: {} },
 			additionalTaskProperties: {},
-			contextMenu: { open: false, x: 0, y: 0 },
+			contextMenu: { open: false, x: 0, y: 0, tasks: null },
 		}
 	},
 	computed: {
@@ -771,9 +776,9 @@ export default {
 		 * Opens the context menu for this task on right click.
 		 *
 		 * Nested subtasks have their own task body, editable fields keep
-		 * their native menu, touch is left to the browser and the drag
-		 * gesture, a multi selection keeps the bulk actions and tasks
-		 * without options keep the native menu as well.
+		 * their native menu and touch is left to the browser and the drag
+		 * gesture. A selected task opens the bulk menu for the whole
+		 * selection; tasks without options keep the native menu as well.
 		 *
 		 * @param {object} event The contextmenu event
 		 */
@@ -788,24 +793,34 @@ export default {
 			if (event.target?.closest?.('.task-item') !== this.$refs.taskItem) {
 				return
 			}
-			// Keep the bulk action menu for a multi selection.
+			const rect = this.$refs.taskItem?.getBoundingClientRect?.() ?? null
 			if ((this.taskDragSelection?.getSelectionCount?.() ?? 0) > 1) {
+				// Right clicks outside the selection keep the native menu.
+				if (!this.taskDragSelection?.isSelected?.(this.task.key)) {
+					return
+				}
+				const tasks = this.taskDragSelection?.getSelectedTasks?.() ?? []
+				if (tasks.length < 2 || !hasBulkContextMenuOptions(tasks)) {
+					return
+				}
+				event.preventDefault()
+				const { x, y } = getContextMenuCoordinates(event, rect)
+				this.contextMenu = { open: true, x, y, tasks }
 				return
 			}
 			if (!hasContextMenuOptions(this.task)) {
 				return
 			}
 			event.preventDefault()
-			const rect = this.$refs.taskItem?.getBoundingClientRect?.() ?? null
 			const { x, y } = getContextMenuCoordinates(event, rect)
-			this.contextMenu = { open: true, x, y }
+			this.contextMenu = { open: true, x, y, tasks: null }
 		},
 
 		/**
 		 * Closes the context menu.
 		 */
 		closeContextMenu() {
-			this.contextMenu = { open: false, x: 0, y: 0 }
+			this.contextMenu = { open: false, x: 0, y: 0, tasks: null }
 		},
 
 		/**
