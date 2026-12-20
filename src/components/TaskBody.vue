@@ -35,7 +35,8 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 		}"
 		:data-priority="[task.priority]"
 		class="task-item"
-		@dragstart="dragStart($event)">
+		@dragstart="dragStart($event)"
+		@contextmenu="onContextMenu">
 		<div :task-id="task.uri"
 			:class="{'task-item__body--active': isTaskOpen()}"
 			class="task-item__body reactive"
@@ -209,12 +210,21 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 			:tasks-additional-properties="additionalTaskProperties"
 			@cancel="createMultipleTasksCancelled"
 			@close="createMultipleTasksSuccessful" />
+		<Teleport to="body">
+			<TaskContextMenu v-if="contextMenu.open"
+				:task="task"
+				:x="contextMenu.x"
+				:y="contextMenu.y"
+				@close="closeContextMenu"
+				@add-subtask="addSubtaskFromContextMenu" />
+		</Teleport>
 	</li>
 </template>
 
 <script>
 import { overdue, sort, searchSubTasks, isTaskInList } from '../store/storeHelper.js'
 import TaskCheckbox from './TaskCheckbox.vue'
+import TaskContextMenu from './TaskContextMenu.vue'
 import TaskStatusDisplay from './TaskStatusDisplay.vue'
 import TaskDragContainer from './TaskDragContainer.vue'
 import Task from '../models/task.js'
@@ -251,6 +261,7 @@ import { mapGetters, mapActions, mapMutations } from 'vuex'
 import { formatEnergy } from '../utils/energy.js'
 import { textToTask } from '../utils/textToTask.js'
 import { TASK_SELECTION_MIME } from '../utils/taskSelection.js'
+import { getContextMenuCoordinates, hasContextMenuOptions } from '../utils/taskContextMenu.js'
 import CreateMultipleTasksDialog from './CreateMultipleTasksDialog.vue'
 
 export default {
@@ -262,6 +273,7 @@ export default {
 	components: {
 		CreateMultipleTasksDialog,
 		TaskCheckbox,
+		TaskContextMenu,
 		TaskStatusDisplay,
 		TaskDragContainer,
 		NcActions,
@@ -308,6 +320,7 @@ export default {
 			showCreateMultipleTasksModal: false,
 			multipleTasks: { numberOfTasks: 0, tasks: {} },
 			additionalTaskProperties: {},
+			contextMenu: { open: false, x: 0, y: 0 },
 		}
 	},
 	computed: {
@@ -752,6 +765,57 @@ export default {
 
 		closeSubtaskInput() {
 			this.showSubtaskInput = false
+		},
+
+		/**
+		 * Opens the context menu for this task on right click.
+		 *
+		 * Nested subtasks have their own task body, editable fields keep
+		 * their native menu, touch is left to the browser and the drag
+		 * gesture, a multi selection keeps the bulk actions and tasks
+		 * without options keep the native menu as well.
+		 *
+		 * @param {object} event The contextmenu event
+		 */
+		onContextMenu(event) {
+			if (event.pointerType === 'touch' || event.sourceCapabilities?.firesTouchEvents) {
+				return
+			}
+			if (event.target?.closest?.('input, textarea, [contenteditable="true"]')) {
+				return
+			}
+			// Only handle this task, nested subtasks have their own task body.
+			if (event.target?.closest?.('.task-item') !== this.$refs.taskItem) {
+				return
+			}
+			// Keep the bulk action menu for a multi selection.
+			if ((this.taskDragSelection?.getSelectionCount?.() ?? 0) > 1) {
+				return
+			}
+			if (!hasContextMenuOptions(this.task)) {
+				return
+			}
+			event.preventDefault()
+			const rect = this.$refs.taskItem?.getBoundingClientRect?.() ?? null
+			const { x, y } = getContextMenuCoordinates(event, rect)
+			this.contextMenu = { open: true, x, y }
+		},
+
+		/**
+		 * Closes the context menu.
+		 */
+		closeContextMenu() {
+			this.contextMenu = { open: false, x: 0, y: 0 }
+		},
+
+		/**
+		 * Opens the subtask input after adding a subtask via the context menu.
+		 *
+		 * @return {Promise}
+		 */
+		async addSubtaskFromContextMenu() {
+			this.closeContextMenu()
+			await this.openSubtaskInput()
 		},
 
 		addMultipleTasks($event) {
