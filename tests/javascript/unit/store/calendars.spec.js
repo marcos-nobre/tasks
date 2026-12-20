@@ -23,8 +23,14 @@ import { loadICS } from '../../../assets/loadAsset.js'
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+const soundState = vi.hoisted(() => ({ playTaskDeletionSound: vi.fn() }))
+
 vi.mock('../../../../src/store/cdav-requests.js', () => ({
 	findVTODObyState: vi.fn(),
+}))
+
+vi.mock('../../../../src/utils/soundEffects.js', () => ({
+	playTaskDeletionSound: soundState.playTaskDeletionSound,
 }))
 
 const createCalendar = () => Calendar({
@@ -263,5 +269,39 @@ describe('store/calendars - related completed queries and calendar cleanup', () 
 		calendars.mutations.deleteCalendar(state, second)
 
 		expect(state.calendars).toEqual([first])
+	})
+})
+
+describe('store/calendars - deletion sound', () => {
+	beforeEach(() => {
+		soundState.playTaskDeletionSound.mockClear()
+	})
+
+	it('plays the deletion sound when deleting a calendar permanently', async () => {
+		const calendar = { delete: vi.fn(async () => {}) }
+		const settings = { deletionSoundEnabled: true }
+		const context = createContext()
+		context.rootState = { settings: { settings } }
+
+		await calendars.actions.deleteCalendarPermanently(context, { calendar })
+
+		expect(calendar.delete).toHaveBeenCalledWith({ 'X-NC-CalDAV-No-Trashbin': 1 })
+		expect(context.commit).toHaveBeenCalledWith('removeDeletedCalendar', { calendar })
+		expect(soundState.playTaskDeletionSound).toHaveBeenCalledTimes(1)
+		expect(soundState.playTaskDeletionSound).toHaveBeenCalledWith(settings)
+	})
+
+	it('plays the deletion sound when deleting a calendar object permanently', async () => {
+		const vobject = { dav: { delete: vi.fn(async () => {}) } }
+		const settings = { deletionSoundEnabled: true }
+		const context = createContext()
+		context.rootState = { settings: { settings } }
+
+		await calendars.actions.deleteCalendarObjectPermanently(context, { vobject })
+
+		expect(vobject.dav.delete).toHaveBeenCalledWith({ 'X-NC-CalDAV-No-Trashbin': 1 })
+		expect(context.commit).toHaveBeenCalledWith('removeDeletedCalendarObject', { vobject })
+		expect(soundState.playTaskDeletionSound).toHaveBeenCalledTimes(1)
+		expect(soundState.playTaskDeletionSound).toHaveBeenCalledWith(settings)
 	})
 })
