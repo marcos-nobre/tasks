@@ -27,7 +27,7 @@ use OCP\IConfig;
 
 class SettingsService {
 	/**
-	 * Completion sounds shipped in img/sounds.
+	 * Completion sounds shipped in sounds/.
 	 * Keep in sync with src/utils/soundEffects.js.
 	 */
 	private const COMPLETION_SOUNDS = [
@@ -38,7 +38,7 @@ class SettingsService {
 		'coin-collect',
 	];
 
-	private const DEFAULT_COMPLETION_SOUND = 'bubble-medium';
+	private const DEFAULT_COMPLETION_SOUND = 'beep';
 
 	/**
 	 * @var ?string

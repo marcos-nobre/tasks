@@ -21,7 +21,7 @@
 import { generateFilePath } from '@nextcloud/router'
 
 /**
- * Ids of the completion sounds shipped in img/sounds.
+ * Ids of the completion sounds shipped in sounds/.
  * Keep in sync with SettingsService::COMPLETION_SOUNDS.
  */
 export const COMPLETION_SOUND_IDS = [
@@ -32,7 +32,7 @@ export const COMPLETION_SOUND_IDS = [
 	'coin-collect',
 ]
 
-export const DEFAULT_COMPLETION_SOUND = 'bubble-medium'
+export const DEFAULT_COMPLETION_SOUND = 'beep'
 
 /**
  * Sound played when a task is deleted. Fixed; not part of the selectable
@@ -93,14 +93,14 @@ export function isDeletionSoundEnabled(value) {
 }
 
 /**
- * Builds the URL of a sound file. The files are static assets in img/sounds
- * and are addressed without index.php.
+ * Builds the URL of a sound file. The files are static assets in sounds/ at the
+ * app root and are addressed without index.php.
  *
  * @param {string} sound The sound id
  * @return {string} The URL of the sound file
  */
 export function getSoundUrl(sound) {
-	return generateFilePath('tasks', 'img', 'sounds/' + sound + '.wav')
+	return generateFilePath('tasks', 'sounds', sound + '.wav')
 }
 
 /**

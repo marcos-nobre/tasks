@@ -115,7 +115,7 @@ describe('AppNavigationSettings.vue', () => {
 			'beep',
 			'coin-collect',
 		])
-		expect(select.element.value).toBe('bubble-medium')
+		expect(select.element.value).toBe('beep')
 		wrapper.unmount()
 	})
 
@@ -131,7 +131,7 @@ describe('AppNavigationSettings.vue', () => {
 		await wrapper.find('#completionSound').setValue('coin-collect')
 
 		expect(setSetting.mock.calls[0][1]).toEqual({ type: 'completionSound', value: 'coin-collect' })
-		expect(AudioStub).toHaveBeenCalledWith('/apps/tasks/img/sounds/coin-collect.wav')
+		expect(AudioStub).toHaveBeenCalledWith('/apps/tasks/sounds/coin-collect.wav')
 		expect(play).toHaveBeenCalledTimes(1)
 		wrapper.unmount()
 	})
