@@ -25,9 +25,9 @@ import { store } from '../setupStore.js'
 import { shallowMount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 
-const createTask = () => {
+const createTask = (vcalendar = 'vcalendars/calendar1/vcalendar-vtodo1') => {
 	const calendar = store.getters.getCalendarById('calendar-1')
-	return new Task(loadICS('vcalendars/calendar1/vcalendar-vtodo1'), calendar)
+	return new Task(loadICS(vcalendar), calendar)
 }
 
 const mountTaskBody = (task, { provide = {} } = {}) => {
@@ -73,10 +73,10 @@ describe('TaskBody.vue - context menu', () => {
 		await wrapper.vm.$nextTick()
 
 		expect(event.defaultPrevented).toBe(true)
-		expect(wrapper.vm.contextMenu).toEqual({ open: true, x: 40, y: 60 })
+		expect(wrapper.vm.contextMenu).toEqual({ open: true, x: 40, y: 60, tasks: null })
 		const menu = wrapper.findComponent(TaskContextMenu)
 		expect(menu.exists()).toBe(true)
-		expect(menu.props()).toEqual({ task, x: 40, y: 60 })
+		expect(menu.props()).toEqual({ task, tasks: null, x: 40, y: 60 })
 		wrapper.unmount()
 	})
 
@@ -86,7 +86,7 @@ describe('TaskBody.vue - context menu', () => {
 		dispatchContextMenu(wrapper.element, { clientX: 0, clientY: 0 })
 		await wrapper.vm.$nextTick()
 
-		expect(wrapper.vm.contextMenu).toEqual({ open: true, x: 12, y: 34 })
+		expect(wrapper.vm.contextMenu).toEqual({ open: true, x: 12, y: 34, tasks: null })
 		wrapper.unmount()
 	})
 
@@ -97,7 +97,7 @@ describe('TaskBody.vue - context menu', () => {
 		dispatchContextMenu(wrapper.element, { clientX: 100, clientY: 200 })
 		await wrapper.vm.$nextTick()
 
-		expect(wrapper.vm.contextMenu).toEqual({ open: true, x: 100, y: 200 })
+		expect(wrapper.vm.contextMenu).toEqual({ open: true, x: 100, y: 200, tasks: null })
 		wrapper.unmount()
 	})
 
@@ -108,7 +108,7 @@ describe('TaskBody.vue - context menu', () => {
 		wrapper.findComponent(TaskContextMenu).vm.$emit('close')
 		await wrapper.vm.$nextTick()
 
-		expect(wrapper.vm.contextMenu).toEqual({ open: false, x: 0, y: 0 })
+		expect(wrapper.vm.contextMenu).toEqual({ open: false, x: 0, y: 0, tasks: null })
 		wrapper.unmount()
 	})
 
@@ -163,12 +163,63 @@ describe('TaskBody.vue - context menu', () => {
 		wrapper.unmount()
 	})
 
-	it('does not show the menu while multiple tasks are selected', async () => {
-		const wrapper = mountTaskBody(createTask(), {
+	it('opens the bulk menu for a selected task while multiple tasks are selected', async () => {
+		const task = createTask()
+		const other = createTask('vcalendars/calendar1/vcalendar-vtodo2')
+		const wrapper = mountTaskBody(task, {
 			provide: {
 				taskDragSelection: {
 					isSelected: () => true,
 					getSelectionCount: () => 2,
+					getSelectedTasks: () => [task, other],
+				},
+			},
+		})
+		const event = dispatchContextMenu(wrapper.element)
+		await wrapper.vm.$nextTick()
+
+		expect(event.defaultPrevented).toBe(true)
+		expect(wrapper.vm.contextMenu).toEqual({ open: true, x: 40, y: 60, tasks: [task, other] })
+		const menu = wrapper.findComponent(TaskContextMenu)
+		expect(menu.exists()).toBe(true)
+		expect(menu.props()).toEqual({ task, tasks: [task, other], x: 40, y: 60 })
+		wrapper.unmount()
+	})
+
+	it('keeps the native menu for a task outside the selection', async () => {
+		const task = createTask()
+		const first = createTask('vcalendars/calendar1/vcalendar-vtodo2')
+		const second = createTask('vcalendars/calendar1/vcalendar-vtodo3')
+		const wrapper = mountTaskBody(task, {
+			provide: {
+				taskDragSelection: {
+					isSelected: () => false,
+					getSelectionCount: () => 2,
+					getSelectedTasks: () => [first, second],
+				},
+			},
+		})
+		const event = dispatchContextMenu(wrapper.element)
+		await wrapper.vm.$nextTick()
+
+		expect(event.defaultPrevented).toBe(false)
+		expect(wrapper.vm.contextMenu.open).toBe(false)
+		expect(wrapper.findComponent(TaskContextMenu).exists()).toBe(false)
+		wrapper.unmount()
+	})
+
+	it('keeps the native menu when no selected task can be edited', async () => {
+		const task = createTask()
+		const other = createTask('vcalendars/calendar1/vcalendar-vtodo2')
+		const readOnlyCalendar = { ...task.calendar, readOnly: true, isSharedWithMe: false }
+		task.calendar = { ...readOnlyCalendar }
+		other.calendar = { ...readOnlyCalendar }
+		const wrapper = mountTaskBody(task, {
+			provide: {
+				taskDragSelection: {
+					isSelected: () => true,
+					getSelectionCount: () => 2,
+					getSelectedTasks: () => [task, other],
 				},
 			},
 		})
