@@ -28,6 +28,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 const { actions, mutations } = tasksModule
 
 const l10nState = vi.hoisted(() => ({ language: 'pt_BR' }))
+const soundState = vi.hoisted(() => ({ playTaskCompletionSound: vi.fn() }))
 
 vi.mock('@nextcloud/l10n', async (importOriginal) => {
 	const actual = await importOriginal()
@@ -36,6 +37,10 @@ vi.mock('@nextcloud/l10n', async (importOriginal) => {
 		getLanguage: () => l10nState.language,
 	}
 })
+
+vi.mock('../../../../src/utils/soundEffects.js', () => ({
+	playTaskCompletionSound: soundState.playTaskCompletionSound,
+}))
 
 const createCalendar = () => ({
 	readOnly: false,
@@ -1192,5 +1197,110 @@ describe('store/tasks - subtask percent complete', () => {
 		await actions.updateTask(context, task)
 
 		expect(task.updateRunning).toBe(false)
+	})
+})
+
+describe('store/tasks - completion sound', () => {
+	beforeEach(() => {
+		l10nState.language = 'pt_BR'
+		soundState.playTaskCompletionSound.mockClear()
+	})
+
+	it('plays the configured sound once when completing a task with open subtasks', async () => {
+		const { context, createParent, addChild } = createSubtaskStoreContext()
+		const settings = { completionSoundEnabled: true, completionSound: 'beep' }
+		context.rootState.settings.settings = settings
+		const parent = createParent({ complete: 0 })
+		addChild(parent, { uid: 'open-1', complete: 0 })
+		addChild(parent, { uid: 'open-2', complete: 0 })
+
+		await actions.toggleCompleted(context, parent)
+
+		expect(soundState.playTaskCompletionSound).toHaveBeenCalledTimes(1)
+		expect(soundState.playTaskCompletionSound).toHaveBeenCalledWith(settings)
+	})
+
+	it('does not play when reopening a completed task', async () => {
+		const { context, createParent, addChild } = createSubtaskStoreContext()
+		const parent = createParent({ complete: 100 })
+		addChild(parent, { uid: 'done-1', complete: 100 })
+
+		await actions.toggleCompleted(context, parent)
+
+		expect(soundState.playTaskCompletionSound).not.toHaveBeenCalled()
+	})
+
+	it('plays when a subtask is completed by the user', async () => {
+		const { context, createParent, addChild } = createSubtaskStoreContext()
+		const parent = createParent({ complete: 0 })
+		const child = addChild(parent, { uid: 'open-1', complete: 0 })
+
+		await actions.toggleCompleted(context, child)
+
+		expect(soundState.playTaskCompletionSound).toHaveBeenCalledTimes(1)
+	})
+
+	it('does not play for completion cascades with notify disabled', async () => {
+		const { context, createParent, addChild } = createSubtaskStoreContext()
+		const parent = createParent({ complete: 0 })
+		const child = addChild(parent, { uid: 'open-1', complete: 0 })
+
+		await actions.setPercentComplete(context, { task: child, complete: 100, propagateParent: false, notify: false })
+
+		expect(soundState.playTaskCompletionSound).not.toHaveBeenCalled()
+	})
+
+	it('does not play when the parent percentage is derived from its subtasks', async () => {
+		const { context, createParent, addChild } = createSubtaskStoreContext()
+		const parent = createParent({ complete: 0 })
+		addChild(parent, { uid: 'done-1', complete: 100 })
+		addChild(parent, { uid: 'open-1', complete: 0 })
+
+		await actions.recalculateSubtaskPercentComplete(context, { task: parent })
+
+		expect(parent.complete).toBe(50)
+		expect(soundState.playTaskCompletionSound).not.toHaveBeenCalled()
+	})
+
+	it('plays once when the status is set to completed', async () => {
+		const { context, createParent, addChild } = createSubtaskStoreContext()
+		const parent = createParent({ complete: 0 })
+		addChild(parent, { uid: 'open-1', complete: 0 })
+
+		await actions.setStatus(context, { task: parent, status: 'COMPLETED' })
+
+		expect(parent.completed).toBe(true)
+		expect(soundState.playTaskCompletionSound).toHaveBeenCalledTimes(1)
+	})
+
+	it('plays once when the completed date completes the task', async () => {
+		const { context, createParent, addChild } = createSubtaskStoreContext()
+		const parent = createParent({ complete: 0 })
+		addChild(parent, { uid: 'open-1', complete: 0 })
+
+		await actions.setCompletedDate(context, { task: parent, completedDate: moment('2018-12-31T12:00:00') })
+
+		expect(parent.completed).toBe(true)
+		expect(soundState.playTaskCompletionSound).toHaveBeenCalledTimes(1)
+	})
+
+	it('does not play when the completed date is in the future', async () => {
+		const { context, createParent, addChild } = createSubtaskStoreContext()
+		const parent = createParent({ complete: 0 })
+		addChild(parent, { uid: 'open-1', complete: 0 })
+
+		await actions.setCompletedDate(context, { task: parent, completedDate: moment('2020-01-01T12:00:00') })
+
+		expect(parent.completed).toBe(false)
+		expect(soundState.playTaskCompletionSound).not.toHaveBeenCalled()
+	})
+
+	it('does not play when the completed date changes on an already completed task', async () => {
+		const { context, createParent } = createSubtaskStoreContext()
+		const parent = createParent({ complete: 100 })
+
+		await actions.setCompletedDate(context, { task: parent, completedDate: moment('2018-12-31T12:00:00') })
+
+		expect(soundState.playTaskCompletionSound).not.toHaveBeenCalled()
 	})
 })

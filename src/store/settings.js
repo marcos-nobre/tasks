@@ -25,6 +25,11 @@
 
 import Requests from '../services/requests.js'
 import { COMPLETED_MONTHS_OPTIONS, DEFAULT_COMPLETED_MONTHS } from '../utils/completedTasks.js'
+import {
+	DEFAULT_COMPLETION_SOUND,
+	isCompletionSoundEnabled,
+	normalizeCompletionSound,
+} from '../utils/soundEffects.js'
 
 import { loadState } from '@nextcloud/initial-state'
 import { generateUrl } from '@nextcloud/router'
@@ -35,6 +40,8 @@ const state = {
 		sortDirection: false,
 		loadCompletedOnStart: false,
 		completedMonths: DEFAULT_COMPLETED_MONTHS,
+		completionSoundEnabled: true,
+		completionSound: DEFAULT_COMPLETION_SOUND,
 	},
 }
 
@@ -121,6 +128,22 @@ const getters = {
 		const months = Number(state.settings.completedMonths)
 		return COMPLETED_MONTHS_OPTIONS.includes(months) ? months : DEFAULT_COMPLETED_MONTHS
 	},
+
+	/**
+	 * Returns whether a sound is played when completing a task
+	 *
+	 * @param {object} state The store data
+	 * @return {boolean} Whether the completion sound is enabled
+	 */
+	completionSoundEnabled: (state) => isCompletionSoundEnabled(state.settings.completionSoundEnabled),
+
+	/**
+	 * Returns the sound played when completing a task
+	 *
+	 * @param {object} state The store data
+	 * @return {string} The id of the completion sound
+	 */
+	completionSound: (state) => normalizeCompletionSound(state.settings.completionSound),
 }
 
 const mutations = {
@@ -178,6 +201,8 @@ const actions = {
 			dailyEnergy: loadState('tasks', 'dailyEnergy'),
 			loadCompletedOnStart: loadState('tasks', 'loadCompletedOnStart'),
 			completedMonths: loadState('tasks', 'completedMonths'),
+			completionSoundEnabled: loadState('tasks', 'completionSoundEnabled'),
+			completionSound: loadState('tasks', 'completionSound'),
 			calendarEnabled: loadState('tasks', 'calendarEnabled'),
 			showTasks: loadState('tasks', 'showTasks'),
 			calendarView: loadState('tasks', 'calendarView'),

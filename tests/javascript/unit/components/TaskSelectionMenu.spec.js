@@ -115,8 +115,24 @@ describe('TaskSelectionMenu.vue', () => {
 		expect(wrapper.vm.completeLabel).toBe('Complete tasks')
 		await wrapper.vm.toggleComplete()
 
-		expect(payloads(actions.setPercentComplete)).toEqual([{ task: open, complete: 100 }])
+		expect(payloads(actions.setPercentComplete)).toEqual([{ task: open, complete: 100, notify: true }])
 		expect(wrapper.emitted('clearSelection')).toHaveLength(1)
+		wrapper.unmount()
+	})
+
+	it('completes multiple selected tasks with a single completion notification', async () => {
+		const a = createTask({ uid: 'a' })
+		const b = createTask({ uid: 'b' })
+		const c = createTask({ uid: 'c' })
+		const { wrapper, actions } = mountMenu({ tasks: [a, b, c] })
+
+		await wrapper.vm.toggleComplete()
+
+		expect(payloads(actions.setPercentComplete)).toEqual([
+			{ task: a, complete: 100, notify: true },
+			{ task: b, complete: 100, notify: false },
+			{ task: c, complete: 100, notify: false },
+		])
 		wrapper.unmount()
 	})
 

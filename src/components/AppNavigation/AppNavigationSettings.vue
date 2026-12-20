@@ -61,6 +61,26 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 						</option>
 					</select>
 				</li>
+				<li>
+					<NcCheckboxRadioSwitch :model-value="completionSoundEnabled"
+						@update:model-value="value => setSetting({ type: 'completionSoundEnabled', value: value ? 1 : 0 })">
+						{{ t('tasks', 'Play a sound when completing a task') }}
+					</NcCheckboxRadioSwitch>
+				</li>
+				<li v-if="completionSoundEnabled">
+					<label for="completionSound">
+						{{ t('tasks', 'Completion sound') }}
+					</label>
+					<select id="completionSound"
+						:value="completionSound"
+						@change="changeCompletionSound($event.target.value)">
+						<option v-for="sound in soundOptions"
+							:key="sound.id"
+							:value="sound.id">
+							{{ sound.name }}
+						</option>
+					</select>
+				</li>
 				<li class="headline">
 					{{ t('tasks', 'Visibility of Smart Collections') }}
 				</li>
@@ -102,6 +122,8 @@ import Star from 'vue-material-design-icons/StarOutline.vue'
 import TrendingUp from 'vue-material-design-icons/TrendingUp.vue'
 
 import { mapState, mapGetters, mapActions } from 'vuex'
+
+import { normalizeCompletionSound, playCompletionSound } from '../../utils/soundEffects.js'
 
 export default {
 	components: {
@@ -152,6 +174,28 @@ export default {
 					name: t('tasks', 'All completed'),
 				},
 			],
+			soundOptions: [
+				{
+					id: 'bubble-medium',
+					name: t('tasks', 'Bubble (medium)'),
+				},
+				{
+					id: 'bubble-low',
+					name: t('tasks', 'Bubble (low)'),
+				},
+				{
+					id: 'bubble-low-2',
+					name: t('tasks', 'Bubble (low, alternate)'),
+				},
+				{
+					id: 'beep',
+					name: t('tasks', 'Beep'),
+				},
+				{
+					id: 'coin-collect',
+					name: t('tasks', 'Coin collect'),
+				},
+			],
 			dayOfMonth: moment().date(),
 		}
 	},
@@ -177,6 +221,8 @@ export default {
 			energyEnabled: 'energyEnabled',
 			loadCompletedOnStart: 'loadCompletedOnStart',
 			completedMonths: 'completedMonths',
+			completionSoundEnabled: 'completionSoundEnabled',
+			completionSound: 'completionSound',
 		}),
 	},
 	methods: {
@@ -186,6 +232,20 @@ export default {
 			'setVisibility',
 			'setSetting',
 		]),
+
+		/**
+		 * Saves the selected completion sound and plays it as a preview.
+		 *
+		 * The setSetting action returns a Promise that never resolves, so it
+		 * must not be awaited before playing the preview.
+		 *
+		 * @param {string} sound The selected sound id
+		 */
+		changeCompletionSound(sound) {
+			const id = normalizeCompletionSound(sound)
+			this.setSetting({ type: 'completionSound', value: id })
+			playCompletionSound(id)
+		},
 	},
 }
 </script>

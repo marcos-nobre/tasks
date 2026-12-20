@@ -27,6 +27,20 @@ use OCP\IConfig;
 
 class SettingsService {
 	/**
+	 * Completion sounds shipped in img/sounds.
+	 * Keep in sync with src/utils/soundEffects.js.
+	 */
+	private const COMPLETION_SOUNDS = [
+		'bubble-medium',
+		'bubble-low',
+		'bubble-low-2',
+		'beep',
+		'coin-collect',
+	];
+
+	private const DEFAULT_COMPLETION_SOUND = 'bubble-medium';
+
+	/**
 	 * @var ?string
 	 */
 	private $userId;
@@ -80,6 +94,11 @@ class SettingsService {
 		if (!in_array($completedMonths, [0, 1, 3, 6, 12], true)) {
 			$completedMonths = 3;
 		}
+		$completionSoundEnabled = $this->config->getUserValue($this->userId, $this->appName, 'various_completionSoundEnabled', '1') === '1';
+		$completionSound = (string)$this->config->getUserValue($this->userId, $this->appName, 'various_completionSound', self::DEFAULT_COMPLETION_SOUND);
+		if (!in_array($completionSound, self::COMPLETION_SOUNDS, true)) {
+			$completionSound = self::DEFAULT_COMPLETION_SOUND;
+		}
 
 		$calendarEnabled = $this->appManager->isEnabledForUser('calendar');
 		$defaultInitialView = $this->config->getAppValue('calendar', 'currentView', 'dayGridMonth');
@@ -98,6 +117,8 @@ class SettingsService {
 			'dailyEnergy' => $dailyEnergy,
 			'loadCompletedOnStart' => $loadCompletedOnStart,
 			'completedMonths' => $completedMonths,
+			'completionSoundEnabled' => $completionSoundEnabled,
+			'completionSound' => $completionSound,
 			'calendarEnabled' => $calendarEnabled,
 			'showTasks' => $showTasks,
 			'calendarView' => $calendarView

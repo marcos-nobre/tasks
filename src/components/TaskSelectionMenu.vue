@@ -394,9 +394,13 @@ export default {
 			const targets = this.editableTasks.filter(task => {
 				return reopen ? task.completed : !task.completed
 			})
+			let notified = false
 			await this.runBulk(targets, task => {
+				// Play the completion sound once for the whole bulk action.
+				const notify = !reopen && !notified
+				notified = true
 				// Reopening a task also reopens its subtasks.
-				return this.setPercentComplete(reopen ? { task, complete: 0, reopenSubtasks: true } : { task, complete: 100 })
+				return this.setPercentComplete(reopen ? { task, complete: 0, reopenSubtasks: true } : { task, complete: 100, notify })
 			})
 		},
 
