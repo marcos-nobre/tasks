@@ -437,6 +437,7 @@ OC.L10N.register(
     "Bubble (low)" : "Bolha (grave)",
     "Bubble (low, alternate)" : "Bolha (grave, alternativa)",
     "Beep" : "Bip",
-    "Coin collect" : "Moeda"
+    "Coin collect" : "Moeda",
+    "Play a sound when deleting a task" : "Tocar um som ao excluir uma tarefa"
 },
 "nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");
