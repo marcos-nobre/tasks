@@ -35,12 +35,32 @@ export const COMPLETION_SOUND_IDS = [
 export const DEFAULT_COMPLETION_SOUND = 'bubble-medium'
 
 /**
+ * Sound played when a task is deleted. Fixed; not part of the selectable
+ * completion sounds.
+ */
+export const DELETE_SOUND = 'filedelete'
+
+/**
  * Minimum delay between two plays, so bulk actions and group drops do not
  * stack multiple overlapping sounds.
  */
 const SOUND_COOLDOWN_MS = 400
 
 let lastPlayedAt = 0
+
+/**
+ * Normalizes the value of a sound setting. Defaults to enabled, the setting is
+ * stored as boolean (server) or 1/0 (after toggling in the UI).
+ *
+ * @param {boolean|number|string} value The stored setting value
+ * @return {boolean} Whether the sound is enabled
+ */
+function isSoundEnabled(value) {
+	if (value === false || value === 0 || value === '0') {
+		return false
+	}
+	return true
+}
 
 /**
  * Normalizes a completion sound id to one of the shipped sounds.
@@ -53,37 +73,53 @@ export function normalizeCompletionSound(sound) {
 }
 
 /**
- * Normalizes the completion sound setting value. Defaults to enabled, the
- * setting is stored as boolean (server) or 1/0 (after toggling in the UI).
+ * Normalizes the completion sound setting value.
  *
  * @param {boolean|number|string} value The stored setting value
  * @return {boolean} Whether the completion sound is enabled
  */
 export function isCompletionSoundEnabled(value) {
-	if (value === false || value === 0 || value === '0') {
-		return false
-	}
-	return true
+	return isSoundEnabled(value)
 }
 
 /**
- * Builds the URL of a completion sound file. The files are static assets in
- * img/sounds and are addressed without index.php.
+ * Normalizes the deletion sound setting value.
+ *
+ * @param {boolean|number|string} value The stored setting value
+ * @return {boolean} Whether the deletion sound is enabled
+ */
+export function isDeletionSoundEnabled(value) {
+	return isSoundEnabled(value)
+}
+
+/**
+ * Builds the URL of a sound file. The files are static assets in img/sounds
+ * and are addressed without index.php.
+ *
+ * @param {string} sound The sound id
+ * @return {string} The URL of the sound file
+ */
+export function getSoundUrl(sound) {
+	return generateFilePath('tasks', 'img', 'sounds/' + sound + '.wav')
+}
+
+/**
+ * Builds the URL of a completion sound file.
  *
  * @param {string} sound The sound id
  * @return {string} The URL of the sound file
  */
 export function getCompletionSoundUrl(sound) {
-	return generateFilePath('tasks', 'img', 'sounds/' + normalizeCompletionSound(sound) + '.wav')
+	return getSoundUrl(normalizeCompletionSound(sound))
 }
 
 /**
- * Plays a completion sound. Never throws: sound is a non-critical enhancement
- * and blocked autoplay or missing audio support must not break task completion.
+ * Plays a sound file. Never throws: sound is a non-critical enhancement and
+ * blocked autoplay or missing audio support must not break task changes.
  *
  * @param {string} sound The sound id
  */
-export function playCompletionSound(sound) {
+export function playSound(sound) {
 	if (typeof window === 'undefined' || typeof window.Audio !== 'function') {
 		return
 	}
@@ -93,14 +129,23 @@ export function playCompletionSound(sound) {
 	}
 	lastPlayedAt = now
 	try {
-		const audio = new window.Audio(getCompletionSoundUrl(sound))
+		const audio = new window.Audio(getSoundUrl(sound))
 		const playback = audio.play()
 		if (playback && typeof playback.catch === 'function') {
 			playback.catch(() => {})
 		}
 	} catch (e) {
-		console.debug('Could not play completion sound', e)
+		console.debug('Could not play sound', e)
 	}
+}
+
+/**
+ * Plays a completion sound.
+ *
+ * @param {string} sound The sound id
+ */
+export function playCompletionSound(sound) {
+	playSound(normalizeCompletionSound(sound))
 }
 
 /**
@@ -115,4 +160,17 @@ export function playTaskCompletionSound(settings) {
 		return
 	}
 	playCompletionSound(settings?.completionSound)
+}
+
+/**
+ * Plays the task deletion sound when it is enabled.
+ *
+ * @param {object} settings The raw settings object from the settings store
+ * @param {boolean|number|string} [settings.deletionSoundEnabled] Whether the sound is enabled
+ */
+export function playTaskDeletionSound(settings) {
+	if (!isDeletionSoundEnabled(settings?.deletionSoundEnabled)) {
+		return
+	}
+	playSound(DELETE_SOUND)
 }

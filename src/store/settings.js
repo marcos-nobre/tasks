@@ -28,6 +28,7 @@ import { COMPLETED_MONTHS_OPTIONS, DEFAULT_COMPLETED_MONTHS } from '../utils/com
 import {
 	DEFAULT_COMPLETION_SOUND,
 	isCompletionSoundEnabled,
+	isDeletionSoundEnabled,
 	normalizeCompletionSound,
 } from '../utils/soundEffects.js'
 
@@ -42,6 +43,7 @@ const state = {
 		completedMonths: DEFAULT_COMPLETED_MONTHS,
 		completionSoundEnabled: true,
 		completionSound: DEFAULT_COMPLETION_SOUND,
+		deletionSoundEnabled: true,
 	},
 }
 
@@ -144,6 +146,14 @@ const getters = {
 	 * @return {string} The id of the completion sound
 	 */
 	completionSound: (state) => normalizeCompletionSound(state.settings.completionSound),
+
+	/**
+	 * Returns whether a sound is played when deleting a task
+	 *
+	 * @param {object} state The store data
+	 * @return {boolean} Whether the deletion sound is enabled
+	 */
+	deletionSoundEnabled: (state) => isDeletionSoundEnabled(state.settings.deletionSoundEnabled),
 }
 
 const mutations = {
@@ -203,6 +213,7 @@ const actions = {
 			completedMonths: loadState('tasks', 'completedMonths'),
 			completionSoundEnabled: loadState('tasks', 'completionSoundEnabled'),
 			completionSound: loadState('tasks', 'completionSound'),
+			deletionSoundEnabled: loadState('tasks', 'deletionSoundEnabled'),
 			calendarEnabled: loadState('tasks', 'calendarEnabled'),
 			showTasks: loadState('tasks', 'showTasks'),
 			calendarView: loadState('tasks', 'calendarView'),

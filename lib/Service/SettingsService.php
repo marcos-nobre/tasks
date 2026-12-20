@@ -99,6 +99,7 @@ class SettingsService {
 		if (!in_array($completionSound, self::COMPLETION_SOUNDS, true)) {
 			$completionSound = self::DEFAULT_COMPLETION_SOUND;
 		}
+		$deletionSoundEnabled = $this->config->getUserValue($this->userId, $this->appName, 'various_deletionSoundEnabled', '1') === '1';
 
 		$calendarEnabled = $this->appManager->isEnabledForUser('calendar');
 		$defaultInitialView = $this->config->getAppValue('calendar', 'currentView', 'dayGridMonth');
@@ -119,6 +120,7 @@ class SettingsService {
 			'completedMonths' => $completedMonths,
 			'completionSoundEnabled' => $completionSoundEnabled,
 			'completionSound' => $completionSound,
+			'deletionSoundEnabled' => $deletionSoundEnabled,
 			'calendarEnabled' => $calendarEnabled,
 			'showTasks' => $showTasks,
 			'calendarView' => $calendarView

@@ -35,7 +35,7 @@ import moment from '@nextcloud/moment'
 
 import ICAL from 'ical.js'
 import { randomUUID } from '../utils/crypto.js'
-import { playTaskCompletionSound } from '../utils/soundEffects.js'
+import { playTaskCompletionSound, playTaskDeletionSound } from '../utils/soundEffects.js'
 import { computeSubtaskCompletion, MAX_SUBTASK_COMPLETE } from '../utils/subtaskCompletion.js'
 import { parseTaskKeywords } from '../utils/taskKeywords.js'
 
@@ -1163,8 +1163,9 @@ const actions = {
 	 * @param {Task} data.task The task to delete
 	 * @param {boolean} [data.dav] Trigger a dav deletion
 	 * @param {boolean} [data.skipParentSync] Do not update the parent task after deleting
+	 * @param {boolean} [data.notify] Whether to play the deletion sound (only for user deletions)
 	 */
-	async deleteTask(context, { task, dav = true, skipParentSync = false }) {
+	async deleteTask(context, { task, dav = true, skipParentSync = false, notify = true }) {
 		// Don't try to delete tasks in read-only calendars
 		if (task.calendar.readOnly) {
 			return
@@ -1172,6 +1173,10 @@ const actions = {
 		// Don't delete tasks in shared calendars with access class not PUBLIC
 		if (task.calendar.isSharedWithMe && task.class !== 'PUBLIC') {
 			return
+		}
+
+		if (notify) {
+			playTaskDeletionSound(context.rootState?.settings?.settings)
 		}
 
 		// Clear task from deletion array
@@ -1201,7 +1206,7 @@ const actions = {
 		}
 		// Delete all subtasks first
 		await Promise.all(Object.values(task.subTasks).map(async (subTask) => {
-			await context.dispatch('deleteTask', { task: subTask, dav: true, skipParentSync: true })
+			await context.dispatch('deleteTask', { task: subTask, dav: true, skipParentSync: true, notify: false })
 		}))
 		// Only local delete if the task does not exist on the server
 		if (task.dav && dav) {

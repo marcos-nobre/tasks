@@ -42,6 +42,7 @@ const initialStateKeys = [
 	'completedMonths',
 	'completionSoundEnabled',
 	'completionSound',
+	'deletionSoundEnabled',
 	'calendarEnabled',
 	'showTasks',
 	'calendarView',
@@ -60,6 +61,7 @@ const defaultSettings = {
 	completedMonths: 3,
 	completionSoundEnabled: true,
 	completionSound: 'bubble-medium',
+	deletionSoundEnabled: true,
 	calendarEnabled: false,
 	showTasks: false,
 	calendarView: 'dayGridMonth',
@@ -125,15 +127,18 @@ describe('Dashboard.vue', () => {
 			...defaultSettings,
 			completionSoundEnabled: false,
 			completionSound: 'beep',
+			deletionSoundEnabled: false,
 		})
 		const store = createDashboardStore()
 		expect(store.getters.completionSoundEnabled).toBe(true)
+		expect(store.getters.deletionSoundEnabled).toBe(true)
 
 		const wrapper = mountDashboard(store)
 		await flushPromises()
 
 		expect(store.getters.completionSoundEnabled).toBe(false)
 		expect(store.getters.completionSound).toBe('beep')
+		expect(store.getters.deletionSoundEnabled).toBe(false)
 		expect(store.state.settings.settings.defaultCalendarId).toBe('personal')
 		wrapper.unmount()
 	})

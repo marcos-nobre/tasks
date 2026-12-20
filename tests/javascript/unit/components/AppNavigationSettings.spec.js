@@ -106,6 +106,7 @@ describe('AppNavigationSettings.vue', () => {
 		expect(wrapper.findComponent(NcCheckboxRadioSwitch).exists()).toBe(true)
 		expect(wrapper.text()).toContain('Play a sound when completing a task')
 		expect(wrapper.text()).toContain('Completion sound')
+		expect(wrapper.text()).toContain('Play a sound when deleting a task')
 		expect(select.exists()).toBe(true)
 		expect(select.findAll('option').map(option => option.attributes('value'))).toEqual([
 			'bubble-medium',
@@ -151,6 +152,18 @@ describe('AppNavigationSettings.vue', () => {
 		await checkbox.vm.$emit('update:model-value', false)
 
 		expect(setSetting.mock.calls[0][1]).toEqual({ type: 'completionSoundEnabled', value: 0 })
+		wrapper.unmount()
+	})
+
+	it('saves the enabled flag when toggling the deletion sound checkbox', async () => {
+		const { wrapper, setSetting } = mountSettings()
+		const checkbox = wrapper.findAllComponents(NcCheckboxRadioSwitch)
+			.find(component => component.text().includes('Play a sound when deleting a task'))
+
+		expect(checkbox).toBeDefined()
+		await checkbox.vm.$emit('update:model-value', false)
+
+		expect(setSetting.mock.calls[0][1]).toEqual({ type: 'deletionSoundEnabled', value: 0 })
 		wrapper.unmount()
 	})
 })

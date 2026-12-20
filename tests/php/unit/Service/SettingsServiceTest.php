@@ -69,6 +69,7 @@ class SettingsServiceTest extends TestCase {
 			'completedMonths' => 3,
 			'completionSoundEnabled' => true,
 			'completionSound' => 'bubble-medium',
+			'deletionSoundEnabled' => true,
 			'calendarEnabled' => true,
 			'showTasks' => true,
 			'calendarView' => 'dayGridMonth'
@@ -158,6 +159,13 @@ class SettingsServiceTest extends TestCase {
 				'various_completionSound',
 				'bubble-medium',
 				'bubble-medium'
+			],
+			[
+				$this->userId,
+				$this->appName,
+				'various_deletionSoundEnabled',
+				'1',
+				'1'
 			],
 			[
 				$this->userId,
@@ -299,6 +307,13 @@ class SettingsServiceTest extends TestCase {
 			],
 			[
 				$this->userId,
+				$this->appName,
+				'various_deletionSoundEnabled',
+				'1',
+				'0'
+			],
+			[
+				$this->userId,
 				'calendar',
 				'showTasks',
 				'yes',
@@ -348,6 +363,7 @@ class SettingsServiceTest extends TestCase {
 
 		$this->assertEquals('bubble-medium', $result['completionSound']);
 		$this->assertFalse($result['completionSoundEnabled']);
+		$this->assertFalse($result['deletionSoundEnabled']);
 	}
 
 

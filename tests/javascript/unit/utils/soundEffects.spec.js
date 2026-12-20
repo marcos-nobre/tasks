@@ -19,11 +19,15 @@
 import {
 	COMPLETION_SOUND_IDS,
 	DEFAULT_COMPLETION_SOUND,
+	DELETE_SOUND,
 	getCompletionSoundUrl,
+	getSoundUrl,
 	isCompletionSoundEnabled,
+	isDeletionSoundEnabled,
 	normalizeCompletionSound,
 	playCompletionSound,
 	playTaskCompletionSound,
+	playTaskDeletionSound,
 } from '../../../../src/utils/soundEffects.js'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -169,5 +173,49 @@ describe('utils/soundEffects', () => {
 		playTaskCompletionSound({})
 
 		expect(AudioStub).toHaveBeenCalledWith(`/apps/tasks/img/sounds/${DEFAULT_COMPLETION_SOUND}.wav`)
+	})
+
+	it('treats the deletion sound setting as enabled by default', () => {
+		expect(isDeletionSoundEnabled(undefined)).toBe(true)
+		expect(isDeletionSoundEnabled(true)).toBe(true)
+		expect(isDeletionSoundEnabled(1)).toBe(true)
+		expect(isDeletionSoundEnabled(false)).toBe(false)
+		expect(isDeletionSoundEnabled(0)).toBe(false)
+		expect(isDeletionSoundEnabled('0')).toBe(false)
+	})
+
+	it('builds the URL of the deletion sound file', () => {
+		expect(DELETE_SOUND).toBe('filedelete')
+		expect(getSoundUrl('filedelete')).toBe('/apps/tasks/img/sounds/filedelete.wav')
+	})
+
+	it('plays the deletion sound when enabled', () => {
+		const AudioStub = createAudioStub()
+		window.Audio = AudioStub
+
+		playTaskDeletionSound({ deletionSoundEnabled: true })
+
+		expect(AudioStub).toHaveBeenCalledTimes(1)
+		expect(AudioStub).toHaveBeenCalledWith('/apps/tasks/img/sounds/filedelete.wav')
+		expect(AudioStub.play).toHaveBeenCalledTimes(1)
+	})
+
+	it('uses the deletion sound by default when the setting is missing', () => {
+		const AudioStub = createAudioStub()
+		window.Audio = AudioStub
+
+		playTaskDeletionSound({})
+
+		expect(AudioStub).toHaveBeenCalledWith('/apps/tasks/img/sounds/filedelete.wav')
+	})
+
+	it('plays nothing when the deletion sound is disabled', () => {
+		const AudioStub = createAudioStub()
+		window.Audio = AudioStub
+
+		playTaskDeletionSound({ deletionSoundEnabled: false })
+		playTaskDeletionSound({ deletionSoundEnabled: 0 })
+
+		expect(AudioStub).not.toHaveBeenCalled()
 	})
 })

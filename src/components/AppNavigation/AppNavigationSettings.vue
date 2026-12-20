@@ -81,6 +81,12 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 						</option>
 					</select>
 				</li>
+				<li>
+					<NcCheckboxRadioSwitch :model-value="deletionSoundEnabled"
+						@update:model-value="value => setSetting({ type: 'deletionSoundEnabled', value: value ? 1 : 0 })">
+						{{ t('tasks', 'Play a sound when deleting a task') }}
+					</NcCheckboxRadioSwitch>
+				</li>
 				<li class="headline">
 					{{ t('tasks', 'Visibility of Smart Collections') }}
 				</li>
@@ -223,6 +229,7 @@ export default {
 			completedMonths: 'completedMonths',
 			completionSoundEnabled: 'completionSoundEnabled',
 			completionSound: 'completionSound',
+			deletionSoundEnabled: 'deletionSoundEnabled',
 		}),
 	},
 	methods: {
