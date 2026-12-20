@@ -8,16 +8,16 @@
  *
  * This program is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
  * GNU Affero General Public License for more details.
  *
  * You should have received a copy of the GNU Affero General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ * along with this program. If not, see <http://www.gnu.org/licenses/>.
  *
  */
 
-import AppNavigationSettings from '../../../../src/components/AppNavigation/AppNavigationSettings.vue'
-import settingsModule from '../../../../src/store/settings.js'
+import Settings from '../../../../../src/views/AppContent/Settings.vue'
+import settingsModule from '../../../../../src/store/settings.js'
 
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import { shallowMount } from '@vue/test-utils'
@@ -28,10 +28,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
  * Creates a store exposing the real settings module with a spied setSetting.
  *
  * @param {object} settings Overrides for the settings state
- * @return {object} The store and the setSetting spy
+ * @param {object} options Additional store data (collections and calendars)
+ * @param {Array} options.collections The collections offered by the store
+ * @param {Array} options.calendars The calendars offered by the store
+ * @param {object} options.defaultCalendar The default calendar getter result
+ * @return {object} The store and the action spies
  */
-const createSettingsStore = (settings = {}) => {
+const createSettingsStore = (settings = {}, { collections = [], calendars = [], defaultCalendar = null } = {}) => {
 	const setSetting = vi.fn()
+	const setVisibility = vi.fn()
 	const store = createStore({
 		modules: {
 			settings: {
@@ -49,20 +54,21 @@ const createSettingsStore = (settings = {}) => {
 				},
 			},
 			collections: {
-				state: { collections: [] },
+				state: { collections },
+				actions: { setVisibility },
 			},
 			calendars: {
 				getters: {
-					getDefaultCalendar: () => null,
-					getSortedWritableCalendars: () => [],
+					getDefaultCalendar: () => defaultCalendar,
+					getSortedWritableCalendars: () => calendars,
 				},
 			},
 		},
 	})
-	return { store, setSetting }
+	return { store, setSetting, setVisibility }
 }
 
-describe('AppNavigationSettings.vue', () => {
+describe('Settings.vue', () => {
 	let originalAudio
 	let originalWebroots
 	let nowSpy
@@ -88,15 +94,15 @@ describe('AppNavigationSettings.vue', () => {
 		}
 	})
 
-	const mountSettings = (settings = {}) => {
-		const { store, setSetting } = createSettingsStore(settings)
-		const wrapper = shallowMount(AppNavigationSettings, {
+	const mountSettings = (settings = {}, options = {}) => {
+		const { store, setSetting, setVisibility } = createSettingsStore(settings, options)
+		const wrapper = shallowMount(Settings, {
 			global: {
 				plugins: [store],
 				renderStubDefaultSlot: true,
 			},
 		})
-		return { wrapper, setSetting }
+		return { wrapper, setSetting, setVisibility }
 	}
 
 	it('offers the completion sound option enabled by default with all sounds', () => {
@@ -165,5 +171,42 @@ describe('AppNavigationSettings.vue', () => {
 
 		expect(setSetting.mock.calls[0][1]).toEqual({ type: 'deletionSoundEnabled', value: 0 })
 		wrapper.unmount()
+	})
+
+	it('saves the default list when selecting a calendar', async () => {
+		const calendars = [
+			{ id: 'calendar-1', displayName: 'Personal' },
+			{ id: 'calendar-2', displayName: 'Work' },
+		]
+		const { wrapper, setSetting } = mountSettings({}, { calendars, defaultCalendar: calendars[0] })
+		const select = wrapper.find('#defaultCalendar')
+
+		expect(select.findAll('option').map(option => option.text())).toEqual(['Personal', 'Work'])
+		await select.setValue('calendar-2')
+
+		expect(setSetting.mock.calls[0][1]).toEqual({ type: 'defaultCalendarId', value: 'calendar-2' })
+		wrapper.unmount()
+	})
+
+	it('saves the visibility when changing a smart collection', async () => {
+		const collections = [
+			{ id: 'starred', displayName: 'Important', show: 1, icon: 'span' },
+		]
+		const { wrapper, setVisibility } = mountSettings({}, { collections })
+		const select = wrapper.find('#visibilityCollection-starred')
+
+		expect(select.exists()).toBe(true)
+		await select.setValue('0')
+
+		expect(setVisibility.mock.calls[0][1]).toEqual({ id: 'starred', show: 0 })
+		wrapper.unmount()
+	})
+
+	it('registers the settings page as a main content route', async () => {
+		const { routes } = await import('../../../../../src/router.js')
+		const settingsRoute = routes.find(route => route.name === 'settings')
+
+		expect(settingsRoute?.path).toBe('/settings')
+		expect(settingsRoute?.component).toBe(Settings)
 	})
 })

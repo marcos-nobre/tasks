@@ -20,9 +20,9 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 -->
 
 <template>
-	<NcAppNavigationSettings :name="appNavigationSettingsName">
-		<div class="reactive">
-			<ul>
+	<div class="settings-page reactive">
+		<NcSettingsSection :name="t('tasks', 'Tasks settings')">
+			<ul class="settings-page__list">
 				<li>
 					<label for="defaultCalendar">
 						{{ t('tasks', 'Default list') }}
@@ -87,12 +87,13 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 						{{ t('tasks', 'Play a sound when deleting a task') }}
 					</NcCheckboxRadioSwitch>
 				</li>
-				<li class="headline">
-					{{ t('tasks', 'Visibility of Smart Collections') }}
-				</li>
+			</ul>
+		</NcSettingsSection>
+		<NcSettingsSection :name="t('tasks', 'Visibility of Smart Collections')">
+			<ul class="settings-page__list">
 				<li v-for="collection in collections"
 					:key="collection.id"
-					class="collection">
+					class="settings-page__collection">
 					<component :is="collection.icon" :size="20" />
 					<span class="label-container">
 						<label :for="'visibilityCollection-' + collection.id">
@@ -110,15 +111,14 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 					</select>
 				</li>
 			</ul>
-		</div>
-	</NcAppNavigationSettings>
+		</NcSettingsSection>
+	</div>
 </template>
 
 <script>
 import { translate as t } from '@nextcloud/l10n'
-import moment from '@nextcloud/moment'
-import NcAppNavigationSettings from '@nextcloud/vue/components/NcAppNavigationSettings'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
+import NcSettingsSection from '@nextcloud/vue/components/NcSettingsSection'
 
 import CalendarToday from 'vue-material-design-icons/CalendarToday.vue'
 import CalendarWeek from 'vue-material-design-icons/CalendarWeek.vue'
@@ -133,8 +133,8 @@ import { normalizeCompletionSound, playCompletionSound } from '../../utils/sound
 
 export default {
 	components: {
-		NcAppNavigationSettings,
 		NcCheckboxRadioSwitch,
+		NcSettingsSection,
 		CalendarToday,
 		CalendarWeek,
 		CircleOutline,
@@ -202,14 +202,9 @@ export default {
 					name: t('tasks', 'Coin collect'),
 				},
 			],
-			dayOfMonth: moment().date(),
 		}
 	},
 	computed: {
-		appNavigationSettingsName() {
-			return t('tasks', 'Tasks settings')
-		},
-
 		defaultCalendarId: {
 			get() {
 				const cal = this.$store.getters.getDefaultCalendar
@@ -258,18 +253,23 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-li {
-	display: flex;
-	align-items: center;
-	height: 44px;
+.settings-page {
+	width: 100%;
+}
 
-	&.headline {
-		font-weight: bold;
-	}
+.settings-page__list {
+	list-style: none;
+	padding: 0;
+	margin: 0;
 
-	&.collection {
+	li {
+		display: flex;
+		align-items: center;
+		gap: calc(var(--default-grid-baseline) * 3);
+		min-height: var(--default-clickable-area);
+
 		.material-design-icon {
-			margin-right: 16px;
+			flex: 0 0 auto;
 		}
 
 		.label-container {
@@ -279,17 +279,17 @@ li {
 			display: flex;
 			align-items: center;
 		}
-	}
 
-	select {
-		min-width: 105px;
-		text-overflow: ellipsis;
-		margin-left: auto;
-	}
+		select {
+			min-width: 150px;
+			text-overflow: ellipsis;
+			margin-left: auto;
+		}
 
-	label {
-		white-space: nowrap;
-		padding-right: 10px;
+		label {
+			white-space: nowrap;
+			padding-right: 10px;
+		}
 	}
 }
 </style>

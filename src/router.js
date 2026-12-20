@@ -24,6 +24,7 @@ import { getInitialRoute } from './utils/router.js'
 import AppSidebar from './views/AppSidebar.vue'
 import Calendar from './views/AppContent/Calendar.vue'
 import Collections from './views/AppContent/Collections.vue'
+import Settings from './views/AppContent/Settings.vue'
 
 import { getRootUrl, generateUrl } from '@nextcloud/router'
 
@@ -38,6 +39,11 @@ const base = generateUrl('apps/tasks', {}, {
 
 const routes = [
 	{ path: '/', redirect: getInitialRoute() },
+	{
+		name: 'settings',
+		path: '/settings',
+		component: Settings,
+	},
 	{
 		path: '/collections/:collectionId',
 		components: {
