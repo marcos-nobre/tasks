@@ -443,6 +443,8 @@ OC.L10N.register(
     "Load completed tasks when the app starts. You can choose to fetch completed tasks from 1, 3, 6 or 12 months, or all of them." : "Carrega as tarefas concluídas ao iniciar o app. Você pode escolher buscar as tarefas concluídas de 1, 3, 6 ou 12 meses, ou todas.",
     "Play a short sound as feedback whenever you complete a task." : "Toca um som curto como retorno sonoro sempre que você concluir uma tarefa.",
     "Play a short sound whenever you delete a task or empty the trash bin." : "Toca um som curto sempre que você excluir uma tarefa ou esvaziar a lixeira.",
-    "What will your daily energy spending be?" : "Qual será o seu gasto de energia diário?"
+    "What will your daily energy spending be?" : "Qual será o seu gasto de energia diário?",
+    "Healthy: {min}–{max}" : "Saudável: {min}–{max}",
+    "Healthy range: {min}–{max} points per day" : "Faixa saudável: {min}–{max} pontos por dia"
 },
 "nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");
