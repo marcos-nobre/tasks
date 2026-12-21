@@ -95,7 +95,7 @@ semanal, feedback estimado × real, resumo por tags, calibração sugerida e wid
 - [x] Fase 1 — Recalibrar limite diário para 15 e faixa saudável 60–100%
 - [x] Fase 2 — Anti-dupla-contagem pai × subtarefa
 - [x] Fase 3 — Previsão de energia por dia da semana (7 dias)
-- [ ] Fase 4 — “Tarefas que cabem hoje” no modal (somente leitura)
+- [x] Fase 4 — “Tarefas que cabem hoje” no modal (somente leitura)
 - [ ] Fase 5 — Histórico diário + resumo semanal
 - [ ] Fase 6 — Alerta de carga semanal (janela móvel)
 - [ ] Fase 7 — Feedback estimado × real (calibração de notas)
@@ -203,22 +203,22 @@ dia do start; atrasadas sempre hoje) — documentar; desempenho com muitos cart�
 **Objetivo**: listar o que ainda cabe nos pontos restantes do dia.
 
 ### Checklist
-- [ ] `src/store/tasks.js`: getter `energyFittingTasks` →
+- [x] `src/store/tasks.js`: getter `energyFittingTasks` →
       `remaining = max(0, dailyEnergy - energyToday - energyPlannedToday)`; se
       `remaining <= 0` retorna `[]`; senão tarefas **abertas**, `getEffectiveEnergy > 0`,
       energia ≤ remaining, **excluindo** as já em `energyPlannedTodayTasks`, ordenadas por
       `dayOfTask` asc (energia desc como desempate), limite de 5 itens. Ler `dailyEnergy`
       dos root getters/state com fallback 15 (verificar assinatura do getter no Vuex —
       `rootGetters` disponível no 3º/4º argumento; se necessário, expor `energyRemainingToday`).
-- [ ] `src/components/AppNavigation/EnergyModal.vue`: seção “Cabe no que resta hoje” com o
+- [x] `src/components/AppNavigation/EnergyModal.vue`: seção “Cabe no que resta hoje” com o
       restante no título (ex.: “Cabe no que resta hoje (4 pontos)”), linhas somente leitura
       (resumo, dia relativo, energia) e estado vazio; **sem botão de mover** (decisão).
-- [ ] `l10n/pt_BR.json` + `l10n/pt_BR.js`: título/estado vazio/dias relativos.
-- [ ] `README.md`: bullet nas duas listas.
-- [ ] Testes em `tasks.spec.js`: exclusão das já agendadas hoje, respeito a `remaining`,
+- [x] `l10n/pt_BR.json` + `l10n/pt_BR.js`: título/estado vazio/dias relativos.
+- [x] `README.md`: bullet nas duas listas.
+- [x] Testes em `tasks.spec.js`: exclusão das já agendadas hoje, respeito a `remaining`,
       ordenação, limite 5, `remaining = 0` → `[]`, limite personalizado; teste leve de
       renderização.
-- [ ] Verificação: `npm test`, `npm run lint`; manual: completar tarefas → lista encolhe até
+- [x] Verificação: `npm test`, `npm run lint`; manual: completar tarefas → lista encolhe até
       sumir; não altera dados.
 
 **Riscos**: sem ação explícita pode parecer “só informativo” (aceito; mover continua no
