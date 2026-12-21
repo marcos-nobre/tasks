@@ -443,6 +443,11 @@
     "Play a short sound whenever you delete a task or empty the trash bin." : "Toca um som curto sempre que você excluir uma tarefa ou esvaziar a lixeira.",
     "What will your daily energy spending be?" : "Qual será o seu gasto de energia diário?",
     "Healthy: {min}–{max}" : "Saudável: {min}–{max}",
-    "Healthy range: {min}–{max} points per day" : "Faixa saudável: {min}–{max} pontos por dia"
+    "Healthy range: {min}–{max} points per day" : "Faixa saudável: {min}–{max} pontos por dia",
+    "Upcoming days" : "Próximos dias",
+    "Overdue" : "Atrasadas",
+    "{energy} points" : "{energy} pontos",
+    "No tasks planned for the next 7 days" : "Nenhuma tarefa planejada para os próximos 7 dias",
+    "_{count} task_::_{count} tasks_" : ["{count} tarefa", "{count} tarefas", "{count} tarefas"]
 },"pluralForm" :"nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;"
 }
