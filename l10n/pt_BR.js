@@ -438,6 +438,10 @@ OC.L10N.register(
     "Bubble (low, alternate)" : "Bolha (grave, alternativa)",
     "Beep" : "Bip",
     "Coin collect" : "Moeda",
-    "Play a sound when deleting a task" : "Tocar um som ao excluir uma tarefa"
+    "Play a sound when deleting a task" : "Tocar um som ao excluir uma tarefa",
+    "Rate tasks by duration and complexity to track your daily energy and get a warning when you go above the healthy amount." : "Avalie tarefas por duração e complexidade para acompanhar sua energia diária e receba um aviso quando passar do limite saudável.",
+    "Load completed tasks when the app starts. You can choose to fetch completed tasks from 1, 3, 6 or 12 months, or all of them." : "Carrega as tarefas concluídas ao iniciar o app. Você pode escolher buscar as tarefas concluídas de 1, 3, 6 ou 12 meses, ou todas.",
+    "Play a short sound as feedback whenever you complete a task." : "Toca um som curto como retorno sonoro sempre que você concluir uma tarefa.",
+    "Play a short sound whenever you delete a task or empty the trash bin." : "Toca um som curto sempre que você excluir uma tarefa ou esvaziar a lixeira."
 },
 "nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");
