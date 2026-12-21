@@ -113,3 +113,15 @@ export function markEnergyNotifiedToday() {
 		// Ignore storage errors (private mode, storage disabled, ...)
 	}
 }
+
+/**
+ * Clears the energy limit notification guard so it can be shown again
+ * when the daily energy is reached once more.
+ */
+export function clearEnergyNotifiedToday() {
+	try {
+		localStorage.removeItem(ENERGY_REACHED_STORAGE_KEY)
+	} catch {
+		// Ignore storage errors (private mode, storage disabled, ...)
+	}
+}

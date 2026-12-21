@@ -18,6 +18,7 @@
 
 import {
 	ENERGY_REACHED_STORAGE_KEY,
+	clearEnergyNotifiedToday,
 	formatEnergy,
 	getEnergyNotifiedDate,
 	getEnergyTodayKey,
@@ -89,5 +90,9 @@ describe('utils/energy - once per day notification date', () => {
 		markEnergyNotifiedToday()
 		expect(getEnergyNotifiedDate()).toBe('2019-01-01')
 		expect(localStorage.getItem(ENERGY_REACHED_STORAGE_KEY)).toBe('2019-01-01')
+
+		clearEnergyNotifiedToday()
+		expect(getEnergyNotifiedDate()).toBe(null)
+		expect(localStorage.getItem(ENERGY_REACHED_STORAGE_KEY)).toBe(null)
 	})
 })

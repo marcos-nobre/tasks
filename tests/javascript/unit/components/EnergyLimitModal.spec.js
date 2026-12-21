@@ -89,6 +89,47 @@ describe('EnergyLimitModal.vue', () => {
 		wrapper.unmount()
 	})
 
+	it('reopens after dropping below the limit and reaching it again', async () => {
+		const store = createTestStore({ energyToday: 24, dailyEnergy: 25 })
+		const wrapper = mountModal(store)
+
+		store.commit('setEnergyToday', 25)
+		await nextTick()
+		expect(wrapper.vm.open).toBe(true)
+		wrapper.vm.open = false
+
+		store.commit('setEnergyToday', 12)
+		await nextTick()
+		expect(localStorage.getItem(ENERGY_REACHED_STORAGE_KEY)).toBe(null)
+
+		store.commit('setEnergyToday', 25)
+		await nextTick()
+		expect(wrapper.vm.open).toBe(true)
+		expect(wrapper.vm.variant).toBe('reached')
+		expect(wrapper.vm.total).toBe(25)
+		expect(localStorage.getItem(ENERGY_REACHED_STORAGE_KEY)).toBe('2019-01-01')
+		wrapper.unmount()
+	})
+
+	it('clears the guard when the daily limit rises above consumed energy', async () => {
+		const store = createTestStore({ energyToday: 24, dailyEnergy: 25 })
+		const wrapper = mountModal(store)
+
+		store.commit('setEnergyToday', 25)
+		await nextTick()
+		expect(wrapper.vm.open).toBe(true)
+		wrapper.vm.open = false
+
+		store.commit('setDailyEnergy', 30)
+		await nextTick()
+		expect(localStorage.getItem(ENERGY_REACHED_STORAGE_KEY)).toBe(null)
+
+		store.commit('setDailyEnergy', 25)
+		await nextTick()
+		expect(wrapper.vm.open).toBe(true)
+		wrapper.unmount()
+	})
+
 	it('does not reopen on the same day after remounting', async () => {
 		localStorage.setItem(ENERGY_REACHED_STORAGE_KEY, '2019-01-01')
 		const store = createTestStore({ energyToday: 24, dailyEnergy: 25 })
