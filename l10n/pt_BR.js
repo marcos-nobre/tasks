@@ -454,6 +454,12 @@ OC.L10N.register(
     "Fits in what is left today ({remaining} points)" : "Cabe no que resta hoje ({remaining} pontos)",
     "No open tasks fit in the remaining energy today" : "Nenhuma tarefa aberta cabe na energia restante de hoje",
     "No date" : "Sem data",
-    "_In {count} day_::_In {count} days_" : ["Em {count} dia", "Em {count} dias", "Em {count} dias"]
+    "_In {count} day_::_In {count} days_" : ["Em {count} dia", "Em {count} dias", "Em {count} dias"],
+    "Weekly summary" : "Resumo semanal",
+    "Weekly total: {total}/{target} points" : "Total da semana: {total}/{target} pontos",
+    "Daily average: {average} points" : "Média diária: {average} pontos",
+    "Compared to the previous week: {change} points" : "Comparado à semana anterior: {change} pontos",
+    "You stayed in the healthy range on {days} of {tracked} days" : "Você ficou na faixa saudável em {days} de {tracked} dias",
+    "No energy history recorded yet" : "Nenhum histórico de energia registrado ainda"
 },
 "nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");
