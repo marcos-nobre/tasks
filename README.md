@@ -17,7 +17,7 @@
 This repository is a fork of the Nextcloud Tasks app that adds the following features on top of upstream:
 
 * **Task keyword shortcut**: type dates (ISO or in the local format, e.g. `2027-01-04`, `25/12`), times, recurrence (`every friday`, `every 2 weeks`, `every month on day 15`) and `#tags` directly in the title when creating a task or editing its summary in the sidebar to set the task due dates and recurrences;
-* **Mental overload and productivity rating system**: rate each task by duration and complexity (scores from 1 to 5), so each task gets a score for how much energy you will spend on it. In the system you define how much energy is healthy for you to spend per day, and as you complete tasks the system evaluates how much you produced; if you go above the healthy amount, the system shows you a warning about it. Fully configurable in the Tasks settings menu.
+* **Mental overload and productivity rating system**: rate each task by duration and complexity (scores from 1 to 5), so each task gets a score for how much energy you will spend on it. In the system you define how much energy is healthy for you to spend per day, and as you complete tasks the system evaluates how much you produced; if you go above the healthy amount, the system shows you a warning about it. Fully configurable in the Tasks settings page.
 * **Recurring tasks**: edit a task's repetition rules in the sidebar with weekday presets. Example: every 3 days, every month on day 2, etc.;
 * **Multi-select and group drag of tasks**: select several tasks with Ctrl/Cmd-click or Shift-click and drag them all together to another list or subtask position
 * **Bulk task actions**: selection bar with complete/reopen, mark as important, pin, set due date, tags, move to list, set effort level, duplicate and delete for the selected tasks
@@ -25,7 +25,8 @@ This repository is a fork of the Nextcloud Tasks app that adds the following fea
 * **Automatic task completion percentage**: based on how many subtasks have already been completed, the task's completion percentage is shown.
 * **Shortcut button to show or hide subtasks in the list**: show/hide all subtasks and completed subtasks in the list header, with a counter for hidden subtasks
 * **Automatically load completed tasks**: optionally load completed tasks on start and filter them by period (1, 3, 6 or 12 months, or all completed)
-* **Task completion and deletion sounds**: optional audible feedback feature (you can choose whether it is on or off). You pick the completion and deletion sounds in the Tasks settings.
+* **Task completion and deletion sounds**: optional audible feedback feature (you can choose whether it is on or off). You pick the completion and deletion sounds in the Tasks settings page.
+* **Task settings page**: the Tasks settings open as a centered full page in the main area, with switches and a tooltip explaining each option, instead of a collapsible panel in the sidebar.
 * **Brazilian Portuguese (pt_BR)**: manual pt_BR translations kept in sync in `l10n/pt_BR.json` and `l10n/pt_BR.js`
 
 ### Português (pt_BR)
@@ -33,7 +34,7 @@ This repository is a fork of the Nextcloud Tasks app that adds the following fea
 Este repositório é um fork do app Tasks do Nextcloud que adiciona as seguintes features ao upstream:
 
 * **Atalho de Palavras-chave nas tarefas**: digite datas (ISO ou no formato local, ex.: `2027-01-04`, `25/12`), horários, recorrência (`toda sexta`, `a cada 2 semanas`, `todo dia 15 do mês`) e `#tags` direto no título ao criar a tarefa ou editar o resumo na barra lateral para definir os prazos e recorrências das tarefas;
-* **Sistema de avaliação de sobrecarga mental e produtividade**: avalie cada tarefa por duração e complexidade (com notas de 1 a 5), assim cada tarefa terá uma nota de quanto de energia você gastará nela. No sistema, você define o quanto é saudável para você gastar de energia por dia e conforme você for concluindo as tarefas o sistema avaliará o quanto você produziu, caso você produza acima do saudável o sistema te mostrará um aviso sobre. Tudo configurável pelo menu de configurações do Tasks.
+* **Sistema de avaliação de sobrecarga mental e produtividade**: avalie cada tarefa por duração e complexidade (com notas de 1 a 5), assim cada tarefa terá uma nota de quanto de energia você gastará nela. No sistema, você define o quanto é saudável para você gastar de energia por dia e conforme você for concluindo as tarefas o sistema avaliará o quanto você produziu, caso você produza acima do saudável o sistema te mostrará um aviso sobre. Tudo configurável pela página de configurações do Tasks.
 * **Tarefas recorrentes**: edite regras de repetição de uma tarefa na barra lateral com presets de dias da semana. Exemplo: a cada 3 dias, todo dia 2, etc;
 * **Multi-seleção e arraste em grupo de tarefas**: selecione várias tarefas com Ctrl/Cmd+clique ou Shift+clique e arraste todas juntas para outra lista ou posição de subtarefa
 * **Ações em massa nas tarefas**: barra de seleção com concluir/reabrir, marcar como importante, fixar, definir data de vencimento, tags, mover para lista, definir nível de esforço, duplicar e excluir para as tarefas selecionadas
@@ -41,7 +42,8 @@ Este repositório é um fork do app Tasks do Nextcloud que adiciona as seguintes
 * **Percentual automatizado de conclusão das tarefas**: baseando-se em quantas subtarefas já foram concluídas, é mostrado o percentual de conclusão da tarefa.
 * **Botão de atalho para mostrar ou ocultar subtarefas da lista**: mostre/oculte todas as subtarefas e as subtarefas concluídas no cabeçalho da lista, com um contador das subtarefas ocultas
 * **Carregar automaticamente tarefas concluídas**: carregue opcionalmente as tarefas concluídas ao iniciar e filtre por período (1, 3, 6 ou 12 meses, ou todas as concluídas)
-* **Sons de conclusão e exclusão de tarefas**: recurso de retorno sonoro opcional (você pode escolher se ele estará ativo ou desativado). Você escolhe o som de conclusão e exclusão nas configurações do Tasks.
+* **Sons de conclusão e exclusão de tarefas**: recurso de retorno sonoro opcional (você pode escolher se ele estará ativo ou desativado). Você escolhe o som de conclusão e exclusão na página de configurações do Tasks.
+* **Página de configurações do Tasks**: as configurações do Tasks abrem como uma página centralizada na área principal, com switches e um tooltip explicando cada opção, em vez de um painel recolhível na barra lateral.
 * **Português do Brasil (pt_BR)**: traduções pt_BR manuais mantidas em sincronia em `l10n/pt_BR.json` e `l10n/pt_BR.js`
 
 ## Installation

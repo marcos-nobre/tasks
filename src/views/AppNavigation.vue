@@ -84,9 +84,13 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 				</li>
 			</NcAppNavigationItem>
 			<Trashbin v-if="hasTrashBin" />
-		</template>
-		<template #footer>
-			<AppNavigationSettings />
+			<NcAppNavigationItem :name="t('tasks', 'Tasks settings')"
+				:to="{ name: 'settings' }"
+				pinned>
+				<template #icon>
+					<CogOutline :size="20" />
+				</template>
+			</NcAppNavigationItem>
 		</template>
 	</NcAppNavigation>
 </template>
@@ -95,7 +99,6 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 import ListItemCalendar from '../components/AppNavigation/ListItemCalendar.vue'
 import Colorpicker from '../components/AppNavigation/Colorpicker.vue'
 import EnergyCard from '../components/AppNavigation/EnergyCard.vue'
-import AppNavigationSettings from '../components/AppNavigation/AppNavigationSettings.vue'
 import Trashbin from '../components/AppNavigation/Trashbin.vue'
 
 import { showError } from '@nextcloud/dialogs'
@@ -109,6 +112,7 @@ import CalendarToday from 'vue-material-design-icons/CalendarToday.vue'
 import CalendarWeek from 'vue-material-design-icons/CalendarWeek.vue'
 import Check from 'vue-material-design-icons/Check.vue'
 import CircleOutline from 'vue-material-design-icons/CircleOutline.vue'
+import CogOutline from 'vue-material-design-icons/CogOutline.vue'
 import Plus from 'vue-material-design-icons/Plus.vue'
 import Star from 'vue-material-design-icons/StarOutline.vue'
 import TrendingUp from 'vue-material-design-icons/TrendingUp.vue'
@@ -130,12 +134,12 @@ export default {
 		NcAppNavigationItem,
 		NcCounterBubble,
 		NcTextField,
-		AppNavigationSettings,
 		Sortable,
 		CalendarToday,
 		CalendarWeek,
 		Check,
 		CircleOutline,
+		CogOutline,
 		Plus,
 		TrendingUp,
 		Star,

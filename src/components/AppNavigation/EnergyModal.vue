@@ -18,7 +18,7 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 
 <template>
 	<NcModal size="normal"
-		:name="t('tasks', 'Energy management')"
+		:name="t('tasks', 'Energy spending and productivity management')"
 		@close="$emit('close')">
 		<div class="energy-modal">
 			<h2>{{ t('tasks', 'Energy today') }}</h2>

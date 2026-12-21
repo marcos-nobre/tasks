@@ -371,7 +371,7 @@ OC.L10N.register(
     "Weekend" : "Fim de semana (sáb–dom)",
     "on weekdays" : "de segunda a sexta",
     "on the {ordinal} weekday of the month" : "no {ordinal} dia de semana do mês",
-    "Energy management" : "Gerenciamento de energia",
+    "Energy spending and productivity management" : "Gerenciamento de gasto de energia e produtividade",
     "Energy today" : "Energia hoje",
     "{used}/{limit}" : "{used}/{limit}",
     "Planned: {planned}/{limit}" : "Previsto: {planned}/{limit}",
@@ -438,6 +438,11 @@ OC.L10N.register(
     "Bubble (low, alternate)" : "Bolha (grave, alternativa)",
     "Beep" : "Bip",
     "Coin collect" : "Moeda",
-    "Play a sound when deleting a task" : "Tocar um som ao excluir uma tarefa"
+    "Play a sound when deleting a task" : "Tocar um som ao excluir uma tarefa",
+    "Rate each task by duration and complexity to get an effort score. Define how much energy is healthy to spend per day and get a warning when you go above it." : "Classifique cada tarefa por duração e complexidade para calcular uma nota de esforço. Defina quanto de energia é saudável gastar por dia e receba um aviso quando passar do limite.",
+    "Load completed tasks when the app starts. You can choose to fetch completed tasks from 1, 3, 6 or 12 months, or all of them." : "Carrega as tarefas concluídas ao iniciar o app. Você pode escolher buscar as tarefas concluídas de 1, 3, 6 ou 12 meses, ou todas.",
+    "Play a short sound as feedback whenever you complete a task." : "Toca um som curto como retorno sonoro sempre que você concluir uma tarefa.",
+    "Play a short sound whenever you delete a task or empty the trash bin." : "Toca um som curto sempre que você excluir uma tarefa ou esvaziar a lixeira.",
+    "What will your daily energy spending be?" : "Qual será o seu gasto de energia diário?"
 },
 "nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");
