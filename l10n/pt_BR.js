@@ -460,6 +460,7 @@ OC.L10N.register(
     "Daily average: {average} points" : "Média diária: {average} pontos",
     "Compared to the previous week: {change} points" : "Comparado à semana anterior: {change} pontos",
     "You stayed in the healthy range on {days} of {tracked} days" : "Você ficou na faixa saudável em {days} de {tracked} dias",
-    "No energy history recorded yet" : "Nenhum histórico de energia registrado ainda"
+    "No energy history recorded yet" : "Nenhum histórico de energia registrado ainda",
+    "High load: {total} points in 7 days" : "Carga alta: {total} pontos em 7 dias"
 },
 "nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;");
