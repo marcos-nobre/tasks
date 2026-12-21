@@ -97,7 +97,7 @@ semanal, feedback estimado × real, resumo por tags, calibração sugerida e wid
 - [x] Fase 3 — Previsão de energia por dia da semana (7 dias)
 - [x] Fase 4 — “Tarefas que cabem hoje” no modal (somente leitura)
 - [x] Fase 5 — Histórico diário + resumo semanal
-- [ ] Fase 6 — Alerta de carga semanal (janela móvel)
+- [x] Fase 6 — Alerta de carga semanal (janela móvel)
 - [ ] Fase 7 — Feedback estimado × real (calibração de notas)
 - [ ] Fase 8 — Resumo semanal por categoria (tags)
 - [ ] Fase 9 — Calibração sugerida do limite diário (~2 semanas de dados)
@@ -261,23 +261,23 @@ arranjo da semana/drag).
 `soma últimos 7 dias > 5 × limite` **ou** `3 dias consecutivos ≥ 90% do limite`.
 
 ### Checklist
-- [ ] `src/utils/energyHistory.js`: `shouldShowWeeklyAlert(history, limit)` com os dois
+- [x] `src/utils/energyHistory.js`: `shouldShowWeeklyAlert(history, limit)` com os dois
       gatilhos (comparações estritas na borda: soma igual a 5× limite **não** alerta; 3 dias
       consecutivos ≥ 0,9× limite alertam), ignorando dias sem dado na consecução;
       `getWeeklyAlertKey()` (`YYYY-Www` local) e `markWeeklyAlertShown()` para guarda uma vez
       por semana (`tasks:energy-weekly-alert`).
-- [ ] `src/components/EnergyHistoryRecorder.vue`: após gravar, se `shouldShowWeeklyAlert` e
+- [x] `src/components/EnergyHistoryRecorder.vue`: após gravar, se `shouldShowWeeklyAlert` e
       ainda não mostrado nesta semana → emitir evento `tasks:energy:weekly-load` e marcar a
       chave.
-- [ ] `src/components/AppNavigation/EnergyCard.vue`: linha de aviso inline (sem novo modal)
+- [x] `src/components/AppNavigation/EnergyCard.vue`: linha de aviso inline (sem novo modal)
       quando o evento chega: “Carga alta: {total} pontos em 7 dias”; `EnergyModal.vue`:
       detalhe do mesmo aviso; tom cuidadoso (mesmo estilo do modal de burnout).
-- [ ] `l10n/pt_BR.json` + `l10n/pt_BR.js`: texto do aviso.
-- [ ] `README.md`: bullet nas duas listas.
-- [ ] Testes: `energyHistory.spec.js` (borda 5× exata, acima; 2 vs. 3 dias consecutivos;
+- [x] `l10n/pt_BR.json` + `l10n/pt_BR.js`: texto do aviso.
+- [x] `README.md`: bullet nas duas listas.
+- [x] Testes: `energyHistory.spec.js` (borda 5× exata, acima; 2 vs. 3 dias consecutivos;
       guarda semanal reabre na semana seguinte; histórico vazio; limite 10/15/20);
       componente/card exibindo o aviso.
-- [ ] Verificação: `npm test`, `npm run lint`; manual: semear histórico >75 (limite 15) →
+- [x] Verificação: `npm test`, `npm run lint`; manual: semear histórico >75 (limite 15) →
       aviso aparece uma vez na semana; 3 dias ≥13,5 → aparece.
 
 **Riscos**: fadiga de avisos (manter inline e 1×/semana); não alertar em dias sem uso.
