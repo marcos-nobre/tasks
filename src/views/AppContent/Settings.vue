@@ -24,108 +24,118 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 		<NcSettingsSection :name="t('tasks', 'Tasks settings')">
 			<ul class="settings-page__list">
 				<li class="settings-page__item">
-					<FormatListBulleted :size="20" />
-					<label for="defaultCalendar">
-						{{ t('tasks', 'Default list') }}
-					</label>
-					<select id="defaultCalendar" v-model="defaultCalendarId">
-						<option v-for="calendar in calendars"
-							:key="calendar.id"
-							:value="calendar.id">
-							{{ calendar.displayName }}
-						</option>
-					</select>
+					<div class="settings-page__row">
+						<FormatListBulleted :size="20" />
+						<label for="defaultCalendar">
+							{{ t('tasks', 'Default list') }}
+						</label>
+						<select id="defaultCalendar" v-model="defaultCalendarId">
+							<option v-for="calendar in calendars"
+								:key="calendar.id"
+								:value="calendar.id">
+								{{ calendar.displayName }}
+							</option>
+						</select>
+					</div>
 				</li>
 				<li class="settings-page__item">
-					<LightningBolt :size="20" />
-					<label for="energyEnabled">
-						{{ featureLabels.energyEnabled }}
-					</label>
-					<NcCheckboxRadioSwitch id="energyEnabled"
-						type="switch"
-						:aria-label="featureLabels.energyEnabled"
-						:model-value="energyEnabled"
-						@update:model-value="value => setSetting({ type: 'energyEnabled', value: value ? 1 : 0 })" />
-					<SettingsTooltip :description="featureDescriptions.energyEnabled" />
-				</li>
-				<li v-if="energyEnabled" class="settings-page__item">
-					<LightningBolt :size="20" />
-					<form class="settings-page__energy-form" @submit.prevent="saveDailyEnergy">
-						<NcTextField v-model="newDailyEnergy"
-							class="settings-page__energy-input"
-							type="number"
-							:label="t('tasks', 'What will your daily energy spending be?')"
-							:placeholder="t('tasks', 'What will your daily energy spending be?')" />
-						<NcButton type="submit" variant="primary">
-							{{ t('tasks', 'Save') }}
-						</NcButton>
-					</form>
-				</li>
-				<li class="settings-page__item">
-					<History :size="20" />
-					<label for="loadCompletedOnStart">
-						{{ featureLabels.loadCompletedOnStart }}
-					</label>
-					<NcCheckboxRadioSwitch id="loadCompletedOnStart"
-						type="switch"
-						:aria-label="featureLabels.loadCompletedOnStart"
-						:model-value="loadCompletedOnStart"
-						@update:model-value="value => setSetting({ type: 'loadCompletedOnStart', value: value ? 1 : 0 })" />
-					<SettingsTooltip :description="featureDescriptions.loadCompletedOnStart" />
-				</li>
-				<li v-if="loadCompletedOnStart" class="settings-page__item">
-					<CalendarRange :size="20" />
-					<label for="completedMonths">
-						{{ t('tasks', 'Completed tasks period') }}
-					</label>
-					<select id="completedMonths"
-						:value="completedMonths"
-						@change="setSetting({ type: 'completedMonths', value: +$event.target.value })">
-						<option v-for="option in completedMonthsOptions"
-							:key="option.id"
-							:value="option.id">
-							{{ option.name }}
-						</option>
-					</select>
+					<div class="settings-page__row">
+						<LightningBolt :size="20" />
+						<label for="energyEnabled">
+							{{ featureLabels.energyEnabled }}
+						</label>
+						<NcCheckboxRadioSwitch id="energyEnabled"
+							type="switch"
+							:aria-label="featureLabels.energyEnabled"
+							:model-value="energyEnabled"
+							@update:model-value="value => setSetting({ type: 'energyEnabled', value: value ? 1 : 0 })" />
+						<SettingsTooltip :description="featureDescriptions.energyEnabled" />
+					</div>
+					<div v-if="energyEnabled" class="settings-page__row">
+						<BatteryCharging :size="20" />
+						<form class="settings-page__energy-form" @submit.prevent="saveDailyEnergy">
+							<NcTextField v-model="newDailyEnergy"
+								class="settings-page__energy-input"
+								type="number"
+								:label="t('tasks', 'What will your daily energy spending be?')"
+								:placeholder="t('tasks', 'What will your daily energy spending be?')" />
+							<NcButton class="settings-page__energy-save"
+								type="submit"
+								variant="primary">
+								{{ t('tasks', 'Save') }}
+							</NcButton>
+						</form>
+					</div>
 				</li>
 				<li class="settings-page__item">
-					<VolumeHigh :size="20" />
-					<label for="completionSoundEnabled">
-						{{ featureLabels.completionSoundEnabled }}
-					</label>
-					<NcCheckboxRadioSwitch id="completionSoundEnabled"
-						type="switch"
-						:aria-label="featureLabels.completionSoundEnabled"
-						:model-value="completionSoundEnabled"
-						@update:model-value="value => setSetting({ type: 'completionSoundEnabled', value: value ? 1 : 0 })" />
-					<SettingsTooltip :description="featureDescriptions.completionSoundEnabled" />
-				</li>
-				<li v-if="completionSoundEnabled" class="settings-page__item">
-					<MusicNote :size="20" />
-					<label for="completionSound">
-						{{ t('tasks', 'Completion sound') }}
-					</label>
-					<select id="completionSound"
-						:value="completionSound"
-						@change="changeCompletionSound($event.target.value)">
-						<option v-for="sound in soundOptions"
-							:key="sound.id"
-							:value="sound.id">
-							{{ sound.name }}
-						</option>
-					</select>
+					<div class="settings-page__row">
+						<History :size="20" />
+						<label for="loadCompletedOnStart">
+							{{ featureLabels.loadCompletedOnStart }}
+						</label>
+						<NcCheckboxRadioSwitch id="loadCompletedOnStart"
+							type="switch"
+							:aria-label="featureLabels.loadCompletedOnStart"
+							:model-value="loadCompletedOnStart"
+							@update:model-value="value => setSetting({ type: 'loadCompletedOnStart', value: value ? 1 : 0 })" />
+						<SettingsTooltip :description="featureDescriptions.loadCompletedOnStart" />
+					</div>
+					<div v-if="loadCompletedOnStart" class="settings-page__row">
+						<CalendarRange :size="20" />
+						<label for="completedMonths">
+							{{ t('tasks', 'Completed tasks period') }}
+						</label>
+						<select id="completedMonths"
+							:value="completedMonths"
+							@change="setSetting({ type: 'completedMonths', value: +$event.target.value })">
+							<option v-for="option in completedMonthsOptions"
+								:key="option.id"
+								:value="option.id">
+								{{ option.name }}
+							</option>
+						</select>
+					</div>
 				</li>
 				<li class="settings-page__item">
-					<TrashCanOutline :size="20" />
-					<label for="deletionSoundEnabled">
-						{{ featureLabels.deletionSoundEnabled }}
-					</label>
-					<NcCheckboxRadioSwitch id="deletionSoundEnabled"
-						type="switch"
-						:aria-label="featureLabels.deletionSoundEnabled"
-						:model-value="deletionSoundEnabled"
-						@update:model-value="value => setSetting({ type: 'deletionSoundEnabled', value: value ? 1 : 0 })" />
-					<SettingsTooltip :description="featureDescriptions.deletionSoundEnabled" />
+					<div class="settings-page__row">
+						<VolumeHigh :size="20" />
+						<label for="completionSoundEnabled">
+							{{ featureLabels.completionSoundEnabled }}
+						</label>
+						<NcCheckboxRadioSwitch id="completionSoundEnabled"
+							type="switch"
+							:aria-label="featureLabels.completionSoundEnabled"
+							:model-value="completionSoundEnabled"
+							@update:model-value="value => setSetting({ type: 'completionSoundEnabled', value: value ? 1 : 0 })" />
+						<SettingsTooltip :description="featureDescriptions.completionSoundEnabled" />
+					</div>
+					<div v-if="completionSoundEnabled" class="settings-page__row">
+						<MusicNote :size="20" />
+						<label for="completionSound">
+							{{ t('tasks', 'Completion sound') }}
+						</label>
+						<select id="completionSound"
+							:value="completionSound"
+							@change="changeCompletionSound($event.target.value)">
+							<option v-for="sound in soundOptions"
+								:key="sound.id"
+								:value="sound.id">
+								{{ sound.name }}
+							</option>
+						</select>
+					</div>
+					<div class="settings-page__row">
+						<TrashCanOutline :size="20" />
+						<label for="deletionSoundEnabled">
+							{{ featureLabels.deletionSoundEnabled }}
+						</label>
+						<NcCheckboxRadioSwitch id="deletionSoundEnabled"
+							type="switch"
+							:aria-label="featureLabels.deletionSoundEnabled"
+							:model-value="deletionSoundEnabled"
+							@update:model-value="value => setSetting({ type: 'deletionSoundEnabled', value: value ? 1 : 0 })" />
+						<SettingsTooltip :description="featureDescriptions.deletionSoundEnabled" />
+					</div>
 				</li>
 			</ul>
 		</NcSettingsSection>
@@ -134,21 +144,23 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 				<li v-for="collection in collections"
 					:key="collection.id"
 					class="settings-page__item">
-					<component :is="collection.icon" :size="20" />
-					<span class="label-container">
-						<label :for="'visibilityCollection-' + collection.id">
-							{{ collection.displayName }}
-						</label>
-					</span>
-					<select :id="'visibilityCollection-' + collection.id"
-						:value="collection.show"
-						@change="setVisibility({ id: collection.id, show: +$event.target.value })">
-						<option v-for="collectionOption in collectionOptions"
-							:key="collectionOption.id"
-							:value="collectionOption.id">
-							{{ collectionOption.name }}
-						</option>
-					</select>
+					<div class="settings-page__row">
+						<component :is="collection.icon" :size="20" />
+						<span class="label-container">
+							<label :for="'visibilityCollection-' + collection.id">
+								{{ collection.displayName }}
+							</label>
+						</span>
+						<select :id="'visibilityCollection-' + collection.id"
+							:value="collection.show"
+							@change="setVisibility({ id: collection.id, show: +$event.target.value })">
+							<option v-for="collectionOption in collectionOptions"
+								:key="collectionOption.id"
+								:value="collectionOption.id">
+								{{ collectionOption.name }}
+							</option>
+						</select>
+					</div>
 				</li>
 			</ul>
 		</NcSettingsSection>
@@ -164,6 +176,7 @@ import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwit
 import NcSettingsSection from '@nextcloud/vue/components/NcSettingsSection'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 
+import BatteryCharging from 'vue-material-design-icons/BatteryCharging.vue'
 import CalendarRange from 'vue-material-design-icons/CalendarRange.vue'
 import CalendarToday from 'vue-material-design-icons/CalendarToday.vue'
 import CalendarWeek from 'vue-material-design-icons/CalendarWeek.vue'
@@ -189,6 +202,7 @@ export default {
 		NcCheckboxRadioSwitch,
 		NcSettingsSection,
 		NcTextField,
+		BatteryCharging,
 		CalendarRange,
 		CalendarToday,
 		CalendarWeek,
@@ -384,9 +398,8 @@ $breakpoint-mobile: 1024px;
 
 .settings-page__item {
 	display: flex;
-	align-items: center;
-	gap: calc(var(--default-grid-baseline) * 2);
-	min-height: var(--default-clickable-area);
+	flex-direction: column;
+	gap: calc(var(--default-grid-baseline) * 3);
 	padding: calc(var(--default-grid-baseline) * 2) calc(var(--default-grid-baseline) * 3);
 	border: 1px solid var(--color-border);
 	border-radius: var(--border-radius-large, 12px);
@@ -394,6 +407,13 @@ $breakpoint-mobile: 1024px;
 	& + & {
 		margin-top: calc(var(--default-grid-baseline) * 2);
 	}
+}
+
+.settings-page__row {
+	display: flex;
+	align-items: center;
+	gap: calc(var(--default-grid-baseline) * 2);
+	min-height: var(--default-clickable-area);
 
 	> .material-design-icon {
 		flex: 0 0 auto;
@@ -435,5 +455,15 @@ $breakpoint-mobile: 1024px;
 .settings-page__energy-input {
 	flex: 1 1 auto;
 	min-width: 0;
+}
+
+.settings-page__energy-save {
+	flex: 0 0 auto;
+	white-space: nowrap;
+
+	:deep(.button-vue__text) {
+		overflow: visible;
+		text-overflow: clip;
+	}
 }
 </style>

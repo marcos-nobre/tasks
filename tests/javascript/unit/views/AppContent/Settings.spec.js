@@ -200,10 +200,26 @@ describe('Settings.vue', () => {
 
 	it('saves the daily energy budget on submit', async () => {
 		const { wrapper, setSetting } = mountSettings({ energyEnabled: true, dailyEnergy: 25 })
+		expect(wrapper.find('.settings-page__energy-save').text()).toBe('Save')
 		wrapper.vm.newDailyEnergy = '40'
 		await wrapper.find('form').trigger('submit')
 
 		expect(setSetting.mock.calls[0][1]).toEqual({ type: 'dailyEnergy', value: 40 })
+		wrapper.unmount()
+	})
+
+	it('keeps related settings inside the same card', () => {
+		const { wrapper } = mountSettings({ energyEnabled: true, loadCompletedOnStart: true, completionSoundEnabled: true })
+		const items = wrapper.findAll('li.settings-page__item')
+
+		expect(items.length).toBe(4)
+		expect(items[1].findComponent(NcCheckboxRadioSwitch).props('id')).toBe('energyEnabled')
+		expect(items[1].findComponent(NcTextField).exists()).toBe(true)
+		expect(items[2].findComponent(NcCheckboxRadioSwitch).props('id')).toBe('loadCompletedOnStart')
+		expect(items[2].find('#completedMonths').exists()).toBe(true)
+		expect(items[3].findAllComponents(NcCheckboxRadioSwitch).map(component => component.props('id')))
+			.toEqual(['completionSoundEnabled', 'deletionSoundEnabled'])
+		expect(items[3].find('#completionSound').exists()).toBe(true)
 		wrapper.unmount()
 	})
 
