@@ -480,6 +480,71 @@ describe('store/tasks - energy getters', () => {
 	})
 })
 
+describe('store/tasks - energy remaining and fitting tasks', () => {
+	const today = moment()
+	const rootStateFor = (dailyEnergy = 15) => ({
+		settings: { settings: { dailyEnergy } },
+	})
+
+	it('computes the remaining energy for today and clamps it at zero', () => {
+		const getters = { energyToday: 5, energyPlannedToday: 4 }
+		expect(tasksModule.getters.energyRemainingToday({}, getters, rootStateFor(15), { dailyEnergy: 15 })).toBe(6)
+		expect(tasksModule.getters.energyRemainingToday({}, { energyToday: 12, energyPlannedToday: 8 }, rootStateFor(15), { dailyEnergy: 15 })).toBe(0)
+		expect(tasksModule.getters.energyRemainingToday({}, getters, {}, {})).toBe(6)
+	})
+
+	it('lists open tasks that fit in the remaining energy, ordered by day then energy', () => {
+		const tasks = [
+			createFakeTask({ key: 'tomorrow', dueMoment: moment(today).add(1, 'day'), energy: 2 }),
+			createFakeTask({ key: 'later-high', dueMoment: moment(today).add(3, 'day'), energy: 4 }),
+			createFakeTask({ key: 'later-low', dueMoment: moment(today).add(3, 'day'), energy: 1.5 }),
+			createFakeTask({ key: 'today', dueMoment: moment(today), energy: 1 }),
+			createFakeTask({ key: 'overdue', startMoment: moment(today).subtract(1, 'day'), energy: 1 }),
+			createFakeTask({ key: 'too-big', dueMoment: moment(today).add(2, 'day'), energy: 7 }),
+			createFakeTask({ key: 'unrated', dueMoment: moment(today).add(2, 'day'), energy: 0 }),
+			createFakeTask({ key: 'closed', closed: true, dueMoment: moment(today).add(2, 'day'), energy: 1 }),
+		]
+		const getters = {
+			getAllTasks: tasks,
+			energyToday: 5,
+			energyPlannedToday: 4,
+			energyPlannedTodayTasks: [tasks[3], tasks[4]],
+		}
+		const fitting = tasksModule.getters.energyFittingTasks({}, getters, rootStateFor(15), { dailyEnergy: 15 })
+		expect(fitting.map(task => task.key)).toEqual(['tomorrow', 'later-high', 'later-low'])
+	})
+
+	it('limits the fitting list to five tasks and honors the custom limit', () => {
+		const tasks = Array.from({ length: 7 }, (_, index) => createFakeTask({
+			key: `task-${index}`,
+			dueMoment: moment(today).add(1, 'day'),
+			energy: index + 1,
+		}))
+		const getters = {
+			getAllTasks: tasks,
+			energyToday: 0,
+			energyPlannedToday: 0,
+			energyPlannedTodayTasks: [],
+		}
+		const fitting = tasksModule.getters.energyFittingTasks({}, getters, rootStateFor(4), { dailyEnergy: 4 })
+		expect(fitting.map(task => task.key)).toEqual(['task-3', 'task-2', 'task-1', 'task-0'])
+		const limited = tasksModule.getters.energyFittingTasks({}, { ...getters, energyPlannedToday: 0 }, rootStateFor(15), { dailyEnergy: 15 })
+		expect(limited).toHaveLength(5)
+		expect(limited.map(task => task.key)).toEqual(['task-6', 'task-5', 'task-4', 'task-3', 'task-2'])
+	})
+
+	it('returns no fitting tasks when nothing remains today', () => {
+		const tasks = [createFakeTask({ key: 'future', dueMoment: moment(today).add(1, 'day'), energy: 1 })]
+		const getters = {
+			getAllTasks: tasks,
+			energyToday: 10,
+			energyPlannedToday: 5,
+			energyPlannedTodayTasks: [],
+		}
+		expect(tasksModule.getters.energyFittingTasks({}, getters, rootStateFor(15), { dailyEnergy: 15 })).toEqual([])
+	})
+})
+
 describe('store/tasks - setEnergy action', () => {
 	const energyICS = `BEGIN:VCALENDAR
 VERSION:2.0

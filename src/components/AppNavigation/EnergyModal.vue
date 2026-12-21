@@ -77,6 +77,18 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 				{{ t('tasks', 'No tasks planned for the next 7 days') }}
 			</p>
 
+			<h3>{{ fittingTasksTitle }}</h3>
+			<ul v-if="energyFittingTasks.length" class="energy-modal__list">
+				<li v-for="task in energyFittingTasks" :key="task.key" class="energy-modal__task">
+					<span class="task__summary">{{ task.summary }}</span>
+					<span class="task__meta">{{ relativeDay(task) }}</span>
+					<span class="task__score">{{ fittingEnergy(task) }}</span>
+				</li>
+			</ul>
+			<p v-else class="energy-modal__empty">
+				{{ t('tasks', 'No open tasks fit in the remaining energy today') }}
+			</p>
+
 			<h3>{{ t('tasks', 'Daily energy') }}</h3>
 			<form class="energy-modal__form" @submit.prevent="saveDailyEnergy">
 				<NcTextField v-model="newDailyEnergy"
@@ -97,7 +109,9 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcModal from '@nextcloud/vue/components/NcModal'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 
+import { dayOfTask } from '../../store/storeHelper.js'
 import { formatEnergy, getHealthyBand } from '../../utils/energy.js'
+import { getEffectiveEnergy } from '../../utils/energyTree.js'
 
 import { mapGetters, mapActions } from 'vuex'
 
@@ -121,8 +135,15 @@ export default {
 			'energyPlannedTodayTasks',
 			'energyPlannedToday',
 			'energyPlannedByDay',
+			'energyRemainingToday',
+			'energyFittingTasks',
 			'dailyEnergy',
 		]),
+		fittingTasksTitle() {
+			return t('tasks', 'Fits in what is left today ({remaining} points)', {
+				remaining: formatEnergy(this.energyRemainingToday),
+			})
+		},
 		hasUpcomingEnergy() {
 			return this.energyPlannedByDay.some(day => day.tasks.length > 0)
 		},
@@ -159,6 +180,26 @@ export default {
 
 		dayLabel(date) {
 			return date.format('ddd, D')
+		},
+
+		relativeDay(task) {
+			const diff = dayOfTask(task)
+			if (!Number.isFinite(diff)) {
+				return t('tasks', 'No date')
+			}
+			if (diff <= 0) {
+				return t('tasks', 'Today')
+			}
+			if (diff === 1) {
+				return t('tasks', 'Tomorrow')
+			}
+			return n('tasks', 'In {count} day', 'In {count} days', diff, { count: diff })
+		},
+
+		fittingEnergy(task) {
+			return t('tasks', '{energy} points', {
+				energy: formatEnergy(getEffectiveEnergy(task)),
+			})
 		},
 
 		taskCount(count) {
@@ -229,10 +270,12 @@ export default {
 		border-bottom: 1px solid var(--color-border);
 
 		.task__summary {
+			flex-grow: 1;
 			overflow: hidden;
 			text-overflow: ellipsis;
 		}
 
+		.task__meta,
 		.task__score {
 			color: var(--color-text-lighter);
 			white-space: nowrap;

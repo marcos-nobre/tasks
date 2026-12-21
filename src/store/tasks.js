@@ -45,6 +45,25 @@ import {
 } from '../utils/recurrenceOccurrence.js'
 
 /**
+ * Returns the configured daily energy limit with a safe fallback.
+ *
+ * @param {object} rootState The root state
+ * @param {object} rootGetters The root getters
+ * @return {number} The daily energy limit
+ */
+function getDailyEnergyLimit(rootState, rootGetters) {
+	const fromGetters = Number(rootGetters?.dailyEnergy)
+	if (Number.isFinite(fromGetters) && fromGetters > 0) {
+		return fromGetters
+	}
+	const fromState = Number(rootState?.settings?.settings?.dailyEnergy)
+	if (Number.isFinite(fromState) && fromState > 0) {
+		return fromState
+	}
+	return 15
+}
+
+/**
  * Builds a lookup map from task UID to task for a list of tasks.
  *
  * @param {Array<Task>} tasks The tasks
@@ -460,6 +479,71 @@ const getters = {
 	 */
 	energyPlannedToday: (state, getters) => {
 		return getters.energyPlannedTodayTasks.reduce((sum, task) => sum + getEffectiveEnergy(task), 0)
+	},
+
+	/**
+	 * Returns the energy still available today (daily limit minus consumed
+	 * and planned energy, never negative).
+	 *
+	 * @param {object} state The store data
+	 * @param {object} getters The store getters
+	 * @param {object} rootState The root state
+	 * @param {object} rootGetters The root getters
+	 * @return {number} The remaining energy for today
+	 */
+	energyRemainingToday: (state, getters, rootState, rootGetters) => {
+		const limit = getDailyEnergyLimit(rootState, rootGetters)
+		return Math.max(0, limit - (getters.energyToday || 0) - (getters.energyPlannedToday || 0))
+	},
+
+	/**
+	 * Returns open tasks that fit in the remaining energy for today.
+	 * Tasks already scheduled for today/overdue, closed or without an
+	 * effective energy rating are excluded. Ordered by day (nearest first)
+	 * and energy (highest first), limited to 5 tasks.
+	 *
+	 * @param {object} state The store data
+	 * @param {object} getters The store getters
+	 * @param {object} rootState The root state
+	 * @param {object} rootGetters The root getters
+	 * @return {Array<Task>} The tasks that fit in today's remaining energy
+	 */
+	energyFittingTasks: (state, getters, rootState, rootGetters) => {
+		const limit = getDailyEnergyLimit(rootState, rootGetters)
+		const remaining = Math.max(0, limit - (getters.energyToday || 0) - (getters.energyPlannedToday || 0))
+		if (remaining <= 0) {
+			return []
+		}
+		const tasks = getters.getAllTasks || []
+		const plannedTodayTasks = getters.energyPlannedTodayTasks || []
+		const plannedTodaySet = new Set(plannedTodayTasks)
+		const taskIndex = buildTaskUidIndex(tasks)
+		const effectiveEnergyCache = new Map()
+		const effectiveEnergy = task => {
+			if (!effectiveEnergyCache.has(task)) {
+				effectiveEnergyCache.set(task, getEffectiveEnergy(task))
+			}
+			return effectiveEnergyCache.get(task)
+		}
+		const qualifies = task => !task.closed
+			&& !plannedTodaySet.has(task)
+			&& !isTaskToday(task)
+			&& effectiveEnergy(task) > 0
+			&& effectiveEnergy(task) <= remaining
+		const candidates = tasks.filter(task => {
+			return qualifies(task)
+				&& !hasAncestorInBucket(task, ancestor => plannedTodaySet.has(ancestor) || qualifies(ancestor), taskIndex)
+		})
+		return candidates.sort((a, b) => {
+			const dayA = dayOfTask(a)
+			const dayB = dayOfTask(b)
+			const validDayA = Number.isFinite(dayA) ? dayA : Infinity
+			const validDayB = Number.isFinite(dayB) ? dayB : Infinity
+			if (validDayA !== validDayB) {
+				return validDayA - validDayB
+			}
+			return effectiveEnergy(b) - effectiveEnergy(a)
+		}).slice(0, 5)
 	},
 
 	/**

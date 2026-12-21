@@ -30,7 +30,7 @@ const createDay = (offset, energy = 0, tasks = [], overdue = false) => ({
 	overdue,
 })
 
-const createTestStore = ({ dailyEnergy = 15, days } = {}) => createStore({
+const createTestStore = ({ dailyEnergy = 15, days, remaining = 0, fittingTasks = [] } = {}) => createStore({
 	state: {
 		dailyEnergy,
 		energyToday: 0,
@@ -38,6 +38,8 @@ const createTestStore = ({ dailyEnergy = 15, days } = {}) => createStore({
 		energyPlannedTodayTasks: [],
 		energyPlannedToday: 0,
 		energyPlannedByDay: days || Array.from({ length: 7 }, (_, index) => createDay(index)),
+		energyRemainingToday: remaining,
+		energyFittingTasks: fittingTasks,
 	},
 	getters: {
 		energyToday: state => state.energyToday,
@@ -45,6 +47,8 @@ const createTestStore = ({ dailyEnergy = 15, days } = {}) => createStore({
 		energyPlannedToday: state => state.energyPlannedToday,
 		energyPlannedTodayTasks: state => state.energyPlannedTodayTasks,
 		energyPlannedByDay: state => state.energyPlannedByDay,
+		energyRemainingToday: state => state.energyRemainingToday,
+		energyFittingTasks: state => state.energyFittingTasks,
 		dailyEnergy: state => state.dailyEnergy,
 	},
 	actions: {
@@ -88,6 +92,31 @@ describe('AppNavigation/EnergyModal.vue - upcoming days', () => {
 
 	it('shows the empty state when no tasks are planned for the next seven days', () => {
 		const wrapper = mountModal(createTestStore())
+		expect(wrapper.find('.energy-modal__days').exists()).toBe(false)
+		expect(wrapper.find('.energy-modal__empty').exists()).toBe(true)
+	})
+
+	it('shows tasks that fit in the remaining energy today', () => {
+		const tomorrowTask = {
+			key: 'tomorrow',
+			summary: 'Tomorrow task',
+			startMoment: moment.invalid(),
+			dueMoment: moment().add(1, 'day'),
+			energy: 2,
+		}
+		const wrapper = mountModal(createTestStore({
+			remaining: 4,
+			fittingTasks: [tomorrowTask],
+		}))
+		const headings = wrapper.findAll('h3')
+		expect(headings.some(h => h.text().includes('4'))).toBe(true)
+		const rows = wrapper.findAll('.energy-modal__task')
+		expect(rows.some(row => row.text().includes('Tomorrow task'))).toBe(true)
+		wrapper.unmount()
+	})
+
+	it('shows the empty fitting state when nothing fits', () => {
+		const wrapper = mountModal(createTestStore({ remaining: 0, fittingTasks: [] }))
 		expect(wrapper.find('.energy-modal__days').exists()).toBe(false)
 		expect(wrapper.find('.energy-modal__empty').exists()).toBe(true)
 	})
