@@ -17,6 +17,7 @@
  */
 
 import Settings from '../../../../../src/views/AppContent/Settings.vue'
+import SettingsTooltip from '../../../../../src/components/SettingsTooltip.vue'
 import settingsModule from '../../../../../src/store/settings.js'
 
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
@@ -170,6 +171,18 @@ describe('Settings.vue', () => {
 		await checkbox.vm.$emit('update:model-value', false)
 
 		expect(setSetting.mock.calls[0][1]).toEqual({ type: 'deletionSoundEnabled', value: 0 })
+		wrapper.unmount()
+	})
+
+	it('renders the feature toggles as switches with a tooltip description', () => {
+		const { wrapper } = mountSettings()
+		const switches = wrapper.findAllComponents(NcCheckboxRadioSwitch)
+		const tooltips = wrapper.findAllComponents(SettingsTooltip)
+
+		expect(switches.length).toBe(4)
+		expect(switches.every(switchComponent => switchComponent.props('type') === 'switch')).toBe(true)
+		expect(tooltips.length).toBe(4)
+		expect(tooltips.every(tooltip => tooltip.props('description').length > 0)).toBe(true)
 		wrapper.unmount()
 	})
 
