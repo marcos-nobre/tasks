@@ -26,6 +26,7 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 		:no-close-on-click-outside="true">
 		<template #trigger>
 			<NcButton variant="tertiary-no-background"
+				size="small"
 				:aria-label="description">
 				<template #icon>
 					<InformationOutline :size="20" />

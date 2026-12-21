@@ -21,6 +21,7 @@ import SettingsTooltip from '../../../../../src/components/SettingsTooltip.vue'
 import settingsModule from '../../../../../src/store/settings.js'
 
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
+import NcTextField from '@nextcloud/vue/components/NcTextField'
 import { shallowMount } from '@vue/test-utils'
 import { createStore } from 'vuex'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -153,7 +154,7 @@ describe('Settings.vue', () => {
 	it('saves the enabled flag when toggling the completion sound checkbox', async () => {
 		const { wrapper, setSetting } = mountSettings()
 		const checkbox = wrapper.findAllComponents(NcCheckboxRadioSwitch)
-			.find(component => component.text().includes('Play a sound when completing a task'))
+			.find(component => (component.props('ariaLabel') || '').includes('Play a sound when completing a task'))
 
 		expect(checkbox).toBeDefined()
 		await checkbox.vm.$emit('update:model-value', false)
@@ -165,7 +166,7 @@ describe('Settings.vue', () => {
 	it('saves the enabled flag when toggling the deletion sound checkbox', async () => {
 		const { wrapper, setSetting } = mountSettings()
 		const checkbox = wrapper.findAllComponents(NcCheckboxRadioSwitch)
-			.find(component => component.text().includes('Play a sound when deleting a task'))
+			.find(component => (component.props('ariaLabel') || '').includes('Play a sound when deleting a task'))
 
 		expect(checkbox).toBeDefined()
 		await checkbox.vm.$emit('update:model-value', false)
@@ -183,6 +184,26 @@ describe('Settings.vue', () => {
 		expect(switches.every(switchComponent => switchComponent.props('type') === 'switch')).toBe(true)
 		expect(tooltips.length).toBe(4)
 		expect(tooltips.every(tooltip => tooltip.props('description').length > 0)).toBe(true)
+		wrapper.unmount()
+	})
+
+	it('shows the daily energy field only when energy management is enabled', () => {
+		const enabled = mountSettings({ energyEnabled: true })
+		expect(enabled.wrapper.findComponent(NcTextField).exists()).toBe(true)
+		expect(enabled.wrapper.findComponent(NcTextField).props('label')).toBe('What will your daily energy spending be?')
+		enabled.wrapper.unmount()
+
+		const disabled = mountSettings({ energyEnabled: false })
+		expect(disabled.wrapper.findComponent(NcTextField).exists()).toBe(false)
+		disabled.wrapper.unmount()
+	})
+
+	it('saves the daily energy budget on submit', async () => {
+		const { wrapper, setSetting } = mountSettings({ energyEnabled: true, dailyEnergy: 25 })
+		wrapper.vm.newDailyEnergy = '40'
+		await wrapper.find('form').trigger('submit')
+
+		expect(setSetting.mock.calls[0][1]).toEqual({ type: 'dailyEnergy', value: 40 })
 		wrapper.unmount()
 	})
 

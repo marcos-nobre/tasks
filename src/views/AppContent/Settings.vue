@@ -23,7 +23,8 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 	<div class="settings-page reactive">
 		<NcSettingsSection :name="t('tasks', 'Tasks settings')">
 			<ul class="settings-page__list">
-				<li>
+				<li class="settings-page__item">
+					<FormatListBulleted :size="20" />
 					<label for="defaultCalendar">
 						{{ t('tasks', 'Default list') }}
 					</label>
@@ -35,27 +36,45 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 						</option>
 					</select>
 				</li>
-				<li class="settings-page__feature">
-					<NcCheckboxRadioSwitch type="switch"
+				<li class="settings-page__item">
+					<LightningBolt :size="20" />
+					<label for="energyEnabled">
+						{{ featureLabels.energyEnabled }}
+					</label>
+					<NcCheckboxRadioSwitch id="energyEnabled"
+						type="switch"
+						:aria-label="featureLabels.energyEnabled"
 						:model-value="energyEnabled"
-						@update:model-value="value => setSetting({ type: 'energyEnabled', value: value ? 1 : 0 })">
-						{{ t('tasks', 'Energy management') }}
-					</NcCheckboxRadioSwitch>
-					<span class="settings-page__info">
-						<SettingsTooltip :description="featureDescriptions.energyEnabled" />
-					</span>
+						@update:model-value="value => setSetting({ type: 'energyEnabled', value: value ? 1 : 0 })" />
+					<SettingsTooltip :description="featureDescriptions.energyEnabled" />
 				</li>
-				<li class="settings-page__feature">
-					<NcCheckboxRadioSwitch type="switch"
+				<li v-if="energyEnabled" class="settings-page__item">
+					<LightningBolt :size="20" />
+					<form class="settings-page__energy-form" @submit.prevent="saveDailyEnergy">
+						<NcTextField v-model="newDailyEnergy"
+							class="settings-page__energy-input"
+							type="number"
+							:label="t('tasks', 'What will your daily energy spending be?')"
+							:placeholder="t('tasks', 'What will your daily energy spending be?')" />
+						<NcButton type="submit" variant="primary">
+							{{ t('tasks', 'Save') }}
+						</NcButton>
+					</form>
+				</li>
+				<li class="settings-page__item">
+					<History :size="20" />
+					<label for="loadCompletedOnStart">
+						{{ featureLabels.loadCompletedOnStart }}
+					</label>
+					<NcCheckboxRadioSwitch id="loadCompletedOnStart"
+						type="switch"
+						:aria-label="featureLabels.loadCompletedOnStart"
 						:model-value="loadCompletedOnStart"
-						@update:model-value="value => setSetting({ type: 'loadCompletedOnStart', value: value ? 1 : 0 })">
-						{{ t('tasks', 'Load completed tasks automatically') }}
-					</NcCheckboxRadioSwitch>
-					<span class="settings-page__info">
-						<SettingsTooltip :description="featureDescriptions.loadCompletedOnStart" />
-					</span>
+						@update:model-value="value => setSetting({ type: 'loadCompletedOnStart', value: value ? 1 : 0 })" />
+					<SettingsTooltip :description="featureDescriptions.loadCompletedOnStart" />
 				</li>
-				<li v-if="loadCompletedOnStart">
+				<li v-if="loadCompletedOnStart" class="settings-page__item">
+					<CalendarRange :size="20" />
 					<label for="completedMonths">
 						{{ t('tasks', 'Completed tasks period') }}
 					</label>
@@ -69,17 +88,20 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 						</option>
 					</select>
 				</li>
-				<li class="settings-page__feature">
-					<NcCheckboxRadioSwitch type="switch"
+				<li class="settings-page__item">
+					<VolumeHigh :size="20" />
+					<label for="completionSoundEnabled">
+						{{ featureLabels.completionSoundEnabled }}
+					</label>
+					<NcCheckboxRadioSwitch id="completionSoundEnabled"
+						type="switch"
+						:aria-label="featureLabels.completionSoundEnabled"
 						:model-value="completionSoundEnabled"
-						@update:model-value="value => setSetting({ type: 'completionSoundEnabled', value: value ? 1 : 0 })">
-						{{ t('tasks', 'Play a sound when completing a task') }}
-					</NcCheckboxRadioSwitch>
-					<span class="settings-page__info">
-						<SettingsTooltip :description="featureDescriptions.completionSoundEnabled" />
-					</span>
+						@update:model-value="value => setSetting({ type: 'completionSoundEnabled', value: value ? 1 : 0 })" />
+					<SettingsTooltip :description="featureDescriptions.completionSoundEnabled" />
 				</li>
-				<li v-if="completionSoundEnabled">
+				<li v-if="completionSoundEnabled" class="settings-page__item">
+					<MusicNote :size="20" />
 					<label for="completionSound">
 						{{ t('tasks', 'Completion sound') }}
 					</label>
@@ -93,15 +115,17 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 						</option>
 					</select>
 				</li>
-				<li class="settings-page__feature">
-					<NcCheckboxRadioSwitch type="switch"
+				<li class="settings-page__item">
+					<TrashCanOutline :size="20" />
+					<label for="deletionSoundEnabled">
+						{{ featureLabels.deletionSoundEnabled }}
+					</label>
+					<NcCheckboxRadioSwitch id="deletionSoundEnabled"
+						type="switch"
+						:aria-label="featureLabels.deletionSoundEnabled"
 						:model-value="deletionSoundEnabled"
-						@update:model-value="value => setSetting({ type: 'deletionSoundEnabled', value: value ? 1 : 0 })">
-						{{ t('tasks', 'Play a sound when deleting a task') }}
-					</NcCheckboxRadioSwitch>
-					<span class="settings-page__info">
-						<SettingsTooltip :description="featureDescriptions.deletionSoundEnabled" />
-					</span>
+						@update:model-value="value => setSetting({ type: 'deletionSoundEnabled', value: value ? 1 : 0 })" />
+					<SettingsTooltip :description="featureDescriptions.deletionSoundEnabled" />
 				</li>
 			</ul>
 		</NcSettingsSection>
@@ -109,7 +133,7 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 			<ul class="settings-page__list">
 				<li v-for="collection in collections"
 					:key="collection.id"
-					class="settings-page__collection">
+					class="settings-page__item">
 					<component :is="collection.icon" :size="20" />
 					<span class="label-container">
 						<label :for="'visibilityCollection-' + collection.id">
@@ -135,15 +159,24 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 import SettingsTooltip from '../../components/SettingsTooltip.vue'
 
 import { translate as t } from '@nextcloud/l10n'
+import NcButton from '@nextcloud/vue/components/NcButton'
 import NcCheckboxRadioSwitch from '@nextcloud/vue/components/NcCheckboxRadioSwitch'
 import NcSettingsSection from '@nextcloud/vue/components/NcSettingsSection'
+import NcTextField from '@nextcloud/vue/components/NcTextField'
 
+import CalendarRange from 'vue-material-design-icons/CalendarRange.vue'
 import CalendarToday from 'vue-material-design-icons/CalendarToday.vue'
 import CalendarWeek from 'vue-material-design-icons/CalendarWeek.vue'
 import CircleOutline from 'vue-material-design-icons/CircleOutline.vue'
 import Check from 'vue-material-design-icons/Check.vue'
+import FormatListBulleted from 'vue-material-design-icons/FormatListBulleted.vue'
+import History from 'vue-material-design-icons/History.vue'
+import LightningBolt from 'vue-material-design-icons/LightningBolt.vue'
+import MusicNote from 'vue-material-design-icons/MusicNote.vue'
 import Star from 'vue-material-design-icons/StarOutline.vue'
+import TrashCanOutline from 'vue-material-design-icons/TrashCanOutline.vue'
 import TrendingUp from 'vue-material-design-icons/TrendingUp.vue'
+import VolumeHigh from 'vue-material-design-icons/VolumeHigh.vue'
 
 import { mapState, mapGetters, mapActions } from 'vuex'
 
@@ -152,17 +185,27 @@ import { normalizeCompletionSound, playCompletionSound } from '../../utils/sound
 export default {
 	components: {
 		SettingsTooltip,
+		NcButton,
 		NcCheckboxRadioSwitch,
 		NcSettingsSection,
+		NcTextField,
+		CalendarRange,
 		CalendarToday,
 		CalendarWeek,
 		CircleOutline,
 		Check,
+		FormatListBulleted,
+		History,
+		LightningBolt,
+		MusicNote,
 		Star,
+		TrashCanOutline,
 		TrendingUp,
+		VolumeHigh,
 	},
 	data() {
 		return {
+			newDailyEnergy: '',
 			collectionOptions: [
 				{
 					id: 0,
@@ -233,9 +276,17 @@ export default {
 				this.$store.dispatch('setSetting', { type: 'defaultCalendarId', value })
 			},
 		},
+		featureLabels() {
+			return {
+				energyEnabled: t('tasks', 'Energy spending and productivity management'),
+				loadCompletedOnStart: t('tasks', 'Load completed tasks automatically'),
+				completionSoundEnabled: t('tasks', 'Play a sound when completing a task'),
+				deletionSoundEnabled: t('tasks', 'Play a sound when deleting a task'),
+			}
+		},
 		featureDescriptions() {
 			return {
-				energyEnabled: t('tasks', 'Rate tasks by duration and complexity to track your daily energy and get a warning when you go above the healthy amount.'),
+				energyEnabled: t('tasks', 'Rate each task by duration and complexity to get an effort score. Define how much energy is healthy to spend per day and get a warning when you go above it.'),
 				loadCompletedOnStart: t('tasks', 'Load completed tasks when the app starts. You can choose to fetch completed tasks from 1, 3, 6 or 12 months, or all of them.'),
 				completionSoundEnabled: t('tasks', 'Play a short sound as feedback whenever you complete a task.'),
 				deletionSoundEnabled: t('tasks', 'Play a short sound whenever you delete a task or empty the trash bin.'),
@@ -247,12 +298,16 @@ export default {
 		...mapGetters({
 			calendars: 'getSortedWritableCalendars',
 			energyEnabled: 'energyEnabled',
+			dailyEnergy: 'dailyEnergy',
 			loadCompletedOnStart: 'loadCompletedOnStart',
 			completedMonths: 'completedMonths',
 			completionSoundEnabled: 'completionSoundEnabled',
 			completionSound: 'completionSound',
 			deletionSoundEnabled: 'deletionSoundEnabled',
 		}),
+	},
+	created() {
+		this.newDailyEnergy = String(this.dailyEnergy)
 	},
 	methods: {
 		t,
@@ -261,6 +316,15 @@ export default {
 			'setVisibility',
 			'setSetting',
 		]),
+
+		/**
+		 * Saves the daily energy budget, keeping it at least 1.
+		 */
+		saveDailyEnergy() {
+			const dailyEnergy = Math.max(1, parseInt(this.newDailyEnergy, 10) || 0)
+			this.newDailyEnergy = String(dailyEnergy)
+			this.setSetting({ type: 'dailyEnergy', value: dailyEnergy })
+		},
 
 		/**
 		 * Saves the selected completion sound and plays it as a preview.
@@ -316,44 +380,13 @@ $breakpoint-mobile: 1024px;
 	padding: 0;
 	margin: 0;
 	width: 100%;
-
-	li {
-		display: flex;
-		align-items: center;
-		gap: calc(var(--default-grid-baseline) * 3);
-		min-height: var(--default-clickable-area);
-
-		.material-design-icon {
-			flex: 0 0 auto;
-		}
-
-		.label-container {
-			white-space: nowrap;
-			text-overflow: ellipsis;
-			overflow: hidden;
-			display: flex;
-			align-items: center;
-		}
-
-		select {
-			min-width: 150px;
-			text-overflow: ellipsis;
-			margin-left: auto;
-		}
-
-		label {
-			white-space: nowrap;
-			padding-right: 10px;
-		}
-	}
 }
 
-.settings-page__info {
+.settings-page__item {
 	display: flex;
-	margin-left: auto;
-}
-
-.settings-page__collection {
+	align-items: center;
+	gap: calc(var(--default-grid-baseline) * 2);
+	min-height: var(--default-clickable-area);
 	padding: calc(var(--default-grid-baseline) * 2) calc(var(--default-grid-baseline) * 3);
 	border: 1px solid var(--color-border);
 	border-radius: var(--border-radius-large, 12px);
@@ -361,5 +394,46 @@ $breakpoint-mobile: 1024px;
 	& + & {
 		margin-top: calc(var(--default-grid-baseline) * 2);
 	}
+
+	> .material-design-icon {
+		flex: 0 0 auto;
+	}
+
+	.label-container {
+		white-space: nowrap;
+		text-overflow: ellipsis;
+		overflow: hidden;
+		display: flex;
+		align-items: center;
+		min-width: 0;
+	}
+
+	select {
+		min-width: 150px;
+		text-overflow: ellipsis;
+		margin-left: auto;
+	}
+
+	label {
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+}
+
+.settings-page__energy-form {
+	display: flex;
+	align-items: center;
+	gap: calc(var(--default-grid-baseline) * 2);
+	flex: 1 1 auto;
+	min-width: 0;
+
+	:deep(.input-field) {
+		margin-block-start: 0;
+	}
+}
+
+.settings-page__energy-input {
+	flex: 1 1 auto;
+	min-width: 0;
 }
 </style>
