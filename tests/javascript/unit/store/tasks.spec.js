@@ -415,6 +415,69 @@ describe('store/tasks - energy getters', () => {
 		expect(energyPlannedTodayTasks.map(task => task.key)).toEqual(['parent'])
 		expect(tasksModule.getters.energyPlannedToday({}, { energyPlannedTodayTasks })).toBe(4)
 	})
+
+	it('groups planned energy by day for the next seven days', () => {
+		const tasks = [
+			createFakeTask({ key: 'today', dueMoment: moment(today), energy: 1.5 }),
+			createFakeTask({ key: 'overdue', startMoment: moment(today).subtract(2, 'days'), energy: 4 }),
+			createFakeTask({ key: 'tomorrow', dueMoment: moment(today).add(1, 'day'), energy: 3 }),
+			createFakeTask({ key: 'later', startMoment: moment(today).add(3, 'days'), energy: 2 }),
+			createFakeTask({ key: 'nextweek', dueMoment: moment(today).add(7, 'day'), energy: 5 }),
+			createFakeTask({ key: 'nodate', energy: 2 }),
+			createFakeTask({ key: 'unrated', dueMoment: moment(today), energy: 0 }),
+			createFakeTask({ key: 'closed', closed: true, dueMoment: moment(today), energy: 6 }),
+		]
+		const getters = { getAllTasks: tasks }
+		const days = tasksModule.getters.energyPlannedByDay({}, getters)
+
+		expect(days).toHaveLength(7)
+		expect(days[0].date.format('YYYY-MM-DD')).toBe('2019-01-01')
+		expect(days[0].tasks.map(task => task.key)).toEqual(['today', 'overdue'])
+		expect(days[0].energy).toBe(5.5)
+		expect(days[0].overdue).toBe(true)
+		expect(days[1].date.format('YYYY-MM-DD')).toBe('2019-01-02')
+		expect(days[1].tasks.map(task => task.key)).toEqual(['tomorrow'])
+		expect(days[1].energy).toBe(3)
+		expect(days[1].overdue).toBe(false)
+		expect(days[3].tasks.map(task => task.key)).toEqual(['later'])
+		expect(days[3].energy).toBe(2)
+		expect(days[6].tasks).toEqual([])
+		expect(days[6].energy).toBe(0)
+		expect(days.reduce((sum, day) => sum + day.energy, 0)).toBe(10.5)
+	})
+
+	it('does not flag overdue on today when only today tasks exist', () => {
+		const tasks = [createFakeTask({ key: 'today', dueMoment: moment(today), energy: 2 })]
+		const getters = { getAllTasks: tasks }
+		const days = tasksModule.getters.energyPlannedByDay({}, getters)
+		expect(days[0].overdue).toBe(false)
+	})
+
+	it('applies the task tree rule per day bucket', () => {
+		const child1 = createFakeTask({
+			key: 'child1',
+			related: 'parent',
+			dueMoment: moment(today),
+			energy: 1.5,
+		})
+		const child2 = createFakeTask({
+			key: 'child2',
+			related: 'parent',
+			dueMoment: moment(today),
+			energy: 2.5,
+		})
+		const parent = createFakeTask({
+			key: 'parent',
+			dueMoment: moment(today),
+			energy: 0,
+			subTasks: { child1, child2 },
+		})
+		const tasks = [parent, child1, child2]
+		const getters = { getAllTasks: tasks }
+		const days = tasksModule.getters.energyPlannedByDay({}, getters)
+		expect(days[0].tasks.map(task => task.key)).toEqual(['parent'])
+		expect(days[0].energy).toBe(4)
+	})
 })
 
 describe('store/tasks - setEnergy action', () => {

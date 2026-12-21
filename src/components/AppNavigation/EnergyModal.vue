@@ -61,6 +61,22 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 				{{ t('tasks', 'No tasks scheduled for today') }}
 			</p>
 
+			<h3>{{ t('tasks', 'Upcoming days') }}</h3>
+			<ul v-if="hasUpcomingEnergy" class="energy-modal__days">
+				<li v-for="day in energyPlannedByDay"
+					:key="day.date.format('YYYY-MM-DD')"
+					class="energy-modal__day"
+					:class="{ 'energy-modal__day--over': day.energy > dailyEnergy }">
+					<span class="day__name">{{ dayLabel(day.date) }}</span>
+					<span v-if="day.overdue" class="day__overdue">{{ t('tasks', 'Overdue') }}</span>
+					<span class="day__tasks">{{ taskCount(day.tasks.length) }}</span>
+					<strong class="day__energy">{{ dayEnergy(day) }}</strong>
+				</li>
+			</ul>
+			<p v-else class="energy-modal__empty">
+				{{ t('tasks', 'No tasks planned for the next 7 days') }}
+			</p>
+
 			<h3>{{ t('tasks', 'Daily energy') }}</h3>
 			<form class="energy-modal__form" @submit.prevent="saveDailyEnergy">
 				<NcTextField v-model="newDailyEnergy"
@@ -76,7 +92,7 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 </template>
 
 <script>
-import { translate as t } from '@nextcloud/l10n'
+import { translate as t, translatePlural as n } from '@nextcloud/l10n'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcModal from '@nextcloud/vue/components/NcModal'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
@@ -104,8 +120,12 @@ export default {
 			'energyToday',
 			'energyPlannedTodayTasks',
 			'energyPlannedToday',
+			'energyPlannedByDay',
 			'dailyEnergy',
 		]),
+		hasUpcomingEnergy() {
+			return this.energyPlannedByDay.some(day => day.tasks.length > 0)
+		},
 		formattedEnergyToday() {
 			return formatEnergy(this.energyToday)
 		},
@@ -131,10 +151,23 @@ export default {
 	},
 	methods: {
 		t,
+		n,
 
 		...mapActions([
 			'setSetting',
 		]),
+
+		dayLabel(date) {
+			return date.format('ddd, D')
+		},
+
+		taskCount(count) {
+			return n('tasks', '{count} task', '{count} tasks', count, { count })
+		},
+
+		dayEnergy(day) {
+			return t('tasks', '{energy} points', { energy: formatEnergy(day.energy) })
+		},
 
 		taskScore(task) {
 			return t('tasks', 'Duration {duration}/5, complexity {complexity}/5, total {energy}', {
@@ -209,6 +242,50 @@ export default {
 	&__empty {
 		color: var(--color-text-lighter);
 		margin: 0 0 16px 0;
+	}
+
+	&__days {
+		list-style: none;
+		padding: 0;
+		margin: 0 0 16px 0;
+	}
+
+	&__day {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 6px 0;
+		border-bottom: 1px solid var(--color-border);
+
+		.day__name {
+			flex-grow: 1;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+
+		.day__overdue {
+			padding: 0 6px;
+			border-radius: var(--border-radius-pill);
+			background-color: var(--color-error);
+			color: var(--color-primary-text);
+			font-size: 0.8em;
+			white-space: nowrap;
+		}
+
+		.day__tasks {
+			color: var(--color-text-lighter);
+			white-space: nowrap;
+		}
+
+		.day__energy {
+			white-space: nowrap;
+		}
+
+		&--over .day__energy {
+			color: var(--color-error);
+			font-weight: bold;
+		}
 	}
 
 	&__form {

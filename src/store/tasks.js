@@ -23,7 +23,7 @@
 
 import { Calendar } from './calendars.js'
 import { findVTODObyUid } from './cdav-requests.js'
-import { isParentInList, isTaskSelfOrDescendant, isTaskToday, momentToICALTime, parseString } from './storeHelper.js'
+import { dayOfTask, isParentInList, isTaskSelfOrDescendant, isTaskToday, momentToICALTime, parseString } from './storeHelper.js'
 import { applyRecurrenceRuleToTask, getDefaultRecurrenceRuleObject } from '../models/recurrenceRule.js'
 import SyncStatus from '../models/syncStatus.js'
 import Task from '../models/task.js'
@@ -460,6 +460,68 @@ const getters = {
 	 */
 	energyPlannedToday: (state, getters) => {
 		return getters.energyPlannedTodayTasks.reduce((sum, task) => sum + getEffectiveEnergy(task), 0)
+	},
+
+	/**
+	 * Returns the planned energy for the next seven days (today to +6).
+	 * Overdue tasks are grouped into today's bucket with overdue: true.
+	 * Each task tree is counted once per bucket.
+	 *
+	 * @param {object} state The store data
+	 * @param {object} getters The store getters
+	 * @return {Array<{date: object, tasks: Array<Task>, energy: number, overdue: boolean}>} The planned energy by day
+	 */
+	energyPlannedByDay: (state, getters) => {
+		const today = moment().startOf('day')
+		const days = Array.from({ length: 7 }, (_, index) => ({
+			date: today.clone().add(index, 'days'),
+			tasks: [],
+			energy: 0,
+			overdue: false,
+		}))
+		const tasks = getters.getAllTasks || []
+		const taskIndex = buildTaskUidIndex(tasks)
+		const effectiveEnergyCache = new Map()
+		const effectiveEnergy = task => {
+			if (!effectiveEnergyCache.has(task)) {
+				effectiveEnergyCache.set(task, getEffectiveEnergy(task))
+			}
+			return effectiveEnergyCache.get(task)
+		}
+		const bucketByTask = new Map()
+		const diffByTask = new Map()
+		const candidatesByBucket = days.map(() => new Set())
+		const candidates = []
+		for (const task of tasks) {
+			if (task.closed || effectiveEnergy(task) <= 0) {
+				continue
+			}
+			const diff = dayOfTask(task)
+			if (!Number.isFinite(diff)) {
+				continue
+			}
+			const bucketIndex = diff < 0 ? 0 : diff
+			if (bucketIndex < 0 || bucketIndex > 6) {
+				continue
+			}
+			bucketByTask.set(task, bucketIndex)
+			diffByTask.set(task, diff)
+			candidatesByBucket[bucketIndex].add(task)
+			candidates.push(task)
+		}
+		for (const task of candidates) {
+			const bucketIndex = bucketByTask.get(task)
+			const bucketCandidates = candidatesByBucket[bucketIndex]
+			if (hasAncestorInBucket(task, parent => bucketCandidates.has(parent), taskIndex)) {
+				continue
+			}
+			days[bucketIndex].tasks.push(task)
+			days[bucketIndex].energy += effectiveEnergy(task)
+			if (bucketIndex === 0 && diffByTask.get(task) < 0) {
+				days[bucketIndex].overdue = true
+			}
+		}
+		return days
 	},
 }
 
