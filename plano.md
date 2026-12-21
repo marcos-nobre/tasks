@@ -96,7 +96,7 @@ semanal, feedback estimado × real, resumo por tags, calibração sugerida e wid
 - [x] Fase 2 — Anti-dupla-contagem pai × subtarefa
 - [x] Fase 3 — Previsão de energia por dia da semana (7 dias)
 - [x] Fase 4 — “Tarefas que cabem hoje” no modal (somente leitura)
-- [ ] Fase 5 — Histórico diário + resumo semanal
+- [x] Fase 5 — Histórico diário + resumo semanal
 - [ ] Fase 6 — Alerta de carga semanal (janela móvel)
 - [ ] Fase 7 — Feedback estimado × real (calibração de notas)
 - [ ] Fase 8 — Resumo semanal por categoria (tags)
@@ -231,24 +231,24 @@ arranjo da semana/drag).
 **Objetivo**: mecanismo de motivação escolhido — visão semanal informativa (sem punição).
 
 ### Checklist
-- [ ] `src/utils/energyHistory.js` (novo): snapshot diário
+- [x] `src/utils/energyHistory.js` (novo): snapshot diário
       `{ date: 'YYYY-MM-DD', consumed, completedCount }` em `localStorage`
       (`tasks:energy-history`, máx. 56 dias, `try/catch`); `recordEnergyDay`,
       `getEnergyHistory(days)`, `summarizeWeek(history, limit)` → total, média, dias na faixa
       `60–100%`, tendência vs. semana anterior (usar helpers da Fase 1).
-- [ ] `src/components/EnergyHistoryRecorder.vue` (novo) montado em `src/App.vue`: `watch`
+- [x] `src/components/EnergyHistoryRecorder.vue` (novo) montado em `src/App.vue`: `watch`
       em `energyToday`/`energyEnabled` (throttle ~5 s) gravando o snapshot; cobre conclusão,
       edição de nota e carga inicial.
-- [ ] `src/components/AppNavigation/EnergyModal.vue` (ou `WeeklySummaryModal.vue` aberto pelo
+- [x] `src/components/AppNavigation/EnergyModal.vue` (ou `WeeklySummaryModal.vue` aberto pelo
       card): seção “Resumo semanal” — barras por dia com faixa saudável, total semanal (meta
       ~60 para limite 15), média/dia, dias na faixa, tendência; mensagem informativa
       (“Você ficou na faixa saudável em 4 de 5 dias”); nunca punitiva/ranking.
-- [ ] `l10n/pt_BR.json` + `l10n/pt_BR.js`: chaves do resumo/mensagens.
-- [ ] `README.md`: bullet nas duas listas.
-- [ ] Testes: `tests/javascript/unit/utils/energyHistory.spec.js` (gravar/ler/limpar, máximo
+- [x] `l10n/pt_BR.json` + `l10n/pt_BR.js`: chaves do resumo/mensagens.
+- [x] `README.md`: bullet nas duas listas.
+- [x] Testes: `tests/javascript/unit/utils/energyHistory.spec.js` (gravar/ler/limpar, máximo
       56 dias, resumo com dias na faixa/média/tendência, `localStorage` indisponível);
       componente do resumo (estado vazio, barras, mensagem).
-- [ ] Verificação: `npm test`, `npm run lint`; manual: 2 dias com dados → resumo mostra os
+- [x] Verificação: `npm test`, `npm run lint`; manual: 2 dias com dados → resumo mostra os
       dois; limpar storage → zera sem erro; limites 15/20 → faixas 9–15/12–20.
 
 **Riscos**: histórico é local do navegador (some ao limpar dados); documentar no README.
