@@ -50,7 +50,7 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 import NcProgressBar from '../NcProgressBar.vue'
 import EnergyModal from './EnergyModal.vue'
 import { formatEnergy, getHealthyBand } from '../../utils/energy.js'
-import { getEnergyHistory, shouldShowWeeklyAlert, summarizeWeek } from '../../utils/energyHistory.js'
+import { getEnergyHistory, getRecentEnergyTotal, shouldShowWeeklyAlert } from '../../utils/energyHistory.js'
 
 import { subscribe, unsubscribe } from '@nextcloud/event-bus'
 import { translate as t } from '@nextcloud/l10n'
@@ -130,8 +130,7 @@ export default {
 		refreshWeeklyAlert() {
 			const history = getEnergyHistory(14)
 			if (shouldShowWeeklyAlert(history, this.dailyEnergy)) {
-				const summary = summarizeWeek(history, this.dailyEnergy)
-				this.weeklyAlert = { total: summary.total, limit: this.dailyEnergy }
+				this.weeklyAlert = { total: getRecentEnergyTotal(history, 7), limit: this.dailyEnergy }
 			} else {
 				this.weeklyAlert = null
 			}

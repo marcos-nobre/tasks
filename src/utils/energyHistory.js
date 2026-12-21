@@ -139,12 +139,26 @@ export function getEnergyHistory(days = MAX_HISTORY_DAYS) {
 }
 
 /**
- * Returns the local ISO week key used for the once-per-week load alert.
+ * Returns the Sunday that starts the week containing the given date.
  *
- * @return {string} The week key (YYYY-Www)
+ * The schedule week always starts on Sunday and ends on Saturday, regardless
+ * of the moment locale.
+ *
+ * @param {moment.Moment} [date] The date to inspect, defaults to today
+ * @return {moment.Moment} The Sunday at the start of the day
+ */
+export function getWeekStart(date = moment()) {
+	const start = date.clone().startOf('day')
+	return start.subtract(start.day(), 'days')
+}
+
+/**
+ * Returns the local week key (Sunday date) used for the once-per-week load alert.
+ *
+ * @return {string} The week key (YYYY-MM-DD of the Sunday)
  */
 export function getWeeklyAlertKey() {
-	return moment().format('GGGG-[W]WW')
+	return getWeekStart().format('YYYY-MM-DD')
 }
 
 /**
@@ -213,7 +227,36 @@ export function shouldShowWeeklyAlert(history = [], limit = 15) {
 }
 
 /**
- * Summarizes the last seven days and compares them to the previous seven days.
+ * Sums the consumed energy of the last days ending today (rolling window).
+ *
+ * Used by the weekly load alert, which looks at the last seven days no matter
+ * which day of the calendar week it is.
+ *
+ * @param {Array<{date: string, consumed: number, completedCount: number}>} history The recorded history
+ * @param {number} [days] The number of days to include, defaults to 7
+ * @return {number} The total consumed energy of the recent days
+ */
+export function getRecentEnergyTotal(history = [], days = 7) {
+	const numericDays = Math.max(1, Math.floor(Number(days) || 7))
+	const byDate = new Map()
+	for (const entry of (Array.isArray(history) ? history : []).map(normalizeEntry).filter(Boolean)) {
+		byDate.set(entry.date, entry)
+	}
+	const today = moment().startOf('day')
+	let total = 0
+	for (let offset = 0; offset < numericDays; offset++) {
+		const dateKey = today.clone().subtract(offset, 'days').format('YYYY-MM-DD')
+		const entry = byDate.get(dateKey)
+		if (entry) {
+			total += entry.consumed
+		}
+	}
+	return total
+}
+
+/**
+ * Summarizes the current week (Sunday to Saturday) and compares it to the
+ * previous week (also Sunday to Saturday).
  *
  * Days without recorded data are kept in the bars but are not counted as
  * tracked days for the healthy band message.
@@ -227,10 +270,10 @@ export function summarizeWeek(history = [], limit = 15) {
 	for (const entry of (Array.isArray(history) ? history : []).map(normalizeEntry).filter(Boolean)) {
 		byDate.set(entry.date, entry)
 	}
-	const today = moment().startOf('day')
+	const weekStart = getWeekStart()
 	const days = []
-	for (let offset = 6; offset >= 0; offset--) {
-		const date = today.clone().subtract(offset, 'days')
+	for (let offset = 0; offset <= 6; offset++) {
+		const date = weekStart.clone().add(offset, 'days')
 		const dateKey = date.format('YYYY-MM-DD')
 		const entry = byDate.get(dateKey)
 		const consumed = entry ? entry.consumed : 0
@@ -249,8 +292,9 @@ export function summarizeWeek(history = [], limit = 15) {
 	const average = total / 7
 	let previousTotal = 0
 	let previousTrackedDays = 0
-	for (let offset = 7; offset <= 13; offset++) {
-		const dateKey = today.clone().subtract(offset, 'days').format('YYYY-MM-DD')
+	const previousWeekStart = weekStart.clone().subtract(7, 'days')
+	for (let offset = 0; offset <= 6; offset++) {
+		const dateKey = previousWeekStart.clone().add(offset, 'days').format('YYYY-MM-DD')
 		const entry = byDate.get(dateKey)
 		if (entry) {
 			previousTotal += entry.consumed

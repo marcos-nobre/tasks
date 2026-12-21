@@ -106,7 +106,7 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 						<div class="weekly__bar-wrap">
 							<div class="weekly__bar" :style="weeklyBarStyle(day)" />
 						</div>
-						<span class="weekly__label">{{ shortDayLabel(day.date) }}</span>
+						<span class="weekly__label">{{ weekdayLabel(day.date) }}</span>
 					</div>
 				</div>
 				<p class="weekly__totals">
@@ -148,7 +148,12 @@ import NcTextField from '@nextcloud/vue/components/NcTextField'
 
 import { dayOfTask } from '../../store/storeHelper.js'
 import { formatEnergy, getHealthyBand } from '../../utils/energy.js'
-import { getEnergyHistory, shouldShowWeeklyAlert, summarizeWeek } from '../../utils/energyHistory.js'
+import {
+	getEnergyHistory,
+	getRecentEnergyTotal,
+	shouldShowWeeklyAlert,
+	summarizeWeek,
+} from '../../utils/energyHistory.js'
 import { getEffectiveEnergy } from '../../utils/energyTree.js'
 
 import { mapGetters, mapActions } from 'vuex'
@@ -210,9 +215,12 @@ export default {
 		hasWeeklyLoadAlert() {
 			return shouldShowWeeklyAlert(getEnergyHistory(14), this.dailyEnergy)
 		},
+		weeklyLoadTotal() {
+			return getRecentEnergyTotal(getEnergyHistory(14), 7)
+		},
 		weeklyLoadAlertLabel() {
 			return t('tasks', 'High load: {total} points in 7 days', {
-				total: formatEnergy(this.weeklySummary.total),
+				total: formatEnergy(this.weeklyLoadTotal),
 			})
 		},
 		weeklyTotalLabel() {
@@ -258,8 +266,8 @@ export default {
 			return date.format('ddd, D')
 		},
 
-		shortDayLabel(date) {
-			return date.format('dd')
+		weekdayLabel(date) {
+			return date.format('dddd')
 		},
 
 		formatDayValue(value) {
@@ -467,6 +475,12 @@ export default {
 				color: var(--color-text-lighter);
 				font-size: 0.8em;
 				white-space: nowrap;
+			}
+
+			&__label {
+				line-height: 1.1;
+				text-align: center;
+				white-space: normal;
 			}
 
 			&__totals {

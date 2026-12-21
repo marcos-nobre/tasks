@@ -21,6 +21,8 @@ import {
 	ENERGY_WEEKLY_ALERT_STORAGE_KEY,
 	MAX_HISTORY_DAYS,
 	getEnergyHistory,
+	getRecentEnergyTotal,
+	getWeekStart,
 	getWeeklyAlertKey,
 	hasWeeklyAlertBeenShown,
 	markWeeklyAlertShown,
@@ -29,6 +31,7 @@ import {
 	summarizeWeek,
 } from '../../../../src/utils/energyHistory.js'
 
+import moment from '@nextcloud/moment'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 describe('utils/energyHistory - storage', () => {
@@ -75,36 +78,49 @@ describe('utils/energyHistory - storage', () => {
 	})
 })
 
+describe('utils/energyHistory - week boundaries', () => {
+	it('starts weeks on Sunday and ends them on Saturday', () => {
+		expect(getWeekStart(moment('2018-12-30T12:00:00')).format('YYYY-MM-DD')).toBe('2018-12-30')
+		expect(getWeekStart(moment('2019-01-01T12:00:00')).format('YYYY-MM-DD')).toBe('2018-12-30')
+		expect(getWeekStart(moment('2019-01-05T23:59:59')).format('YYYY-MM-DD')).toBe('2018-12-30')
+		expect(getWeekStart(moment('2019-01-06T00:00:00')).format('YYYY-MM-DD')).toBe('2019-01-06')
+	})
+})
+
 describe('utils/energyHistory - summarizeWeek', () => {
-	// The test clock is fixed at 2019-01-01T12:34:56
+	// The test clock is fixed at Tuesday 2019-01-01T12:34:56; the current week
+	// runs from Sunday 2018-12-30 to Saturday 2019-01-05.
 	const history = [
 		{ date: '2018-12-19', consumed: 5, completedCount: 1 },
 		{ date: '2018-12-25', consumed: 40, completedCount: 4 },
 		{ date: '2018-12-27', consumed: 10, completedCount: 2 },
 		{ date: '2018-12-28', consumed: 15, completedCount: 3 },
 		{ date: '2018-12-29', consumed: 20, completedCount: 4 },
-		{ date: '2018-12-30', consumed: 5, completedCount: 1 },
-		{ date: '2018-12-31', consumed: 12, completedCount: 2 },
+		{ date: '2018-12-30', consumed: 12, completedCount: 2 },
+		{ date: '2018-12-31', consumed: 20, completedCount: 3 },
+		{ date: '2019-01-01', consumed: 15, completedCount: 2 },
 	]
 
-	it('summarizes the last seven days and the previous week trend', () => {
+	it('summarizes the current Sunday-to-Saturday week and the previous week trend', () => {
 		const summary = summarizeWeek(history, 15)
 		expect(summary.days).toHaveLength(7)
-		expect(summary.days[0].dateKey).toBe('2018-12-26')
-		expect(summary.days[6].dateKey).toBe('2019-01-01')
-		expect(summary.days[0].hasData).toBe(false)
-		expect(summary.days[1].consumed).toBe(10)
-		expect(summary.days[1].inBand).toBe(true)
-		expect(summary.days[3].consumed).toBe(20)
-		expect(summary.days[3].inBand).toBe(false)
-		expect(summary.trackedDays).toBe(5)
-		expect(summary.daysInBand).toBe(3)
-		expect(summary.total).toBe(62)
-		expect(summary.average).toBeCloseTo(62 / 7)
+		expect(summary.days[0].dateKey).toBe('2018-12-30')
+		expect(summary.days[0].date.day()).toBe(0)
+		expect(summary.days[6].dateKey).toBe('2019-01-05')
+		expect(summary.days[6].date.day()).toBe(6)
+		expect(summary.days[1].consumed).toBe(20)
+		expect(summary.days[1].inBand).toBe(false)
+		expect(summary.days[2].consumed).toBe(15)
+		expect(summary.days[2].inBand).toBe(true)
+		expect(summary.days[3].hasData).toBe(false)
+		expect(summary.trackedDays).toBe(3)
+		expect(summary.daysInBand).toBe(2)
+		expect(summary.total).toBe(47)
+		expect(summary.average).toBeCloseTo(47 / 7)
 		expect(summary.target).toBe(60)
 		expect(summary.hasPreviousWeek).toBe(true)
-		expect(summary.previousTotal).toBe(45)
-		expect(summary.trend).toBe(17)
+		expect(summary.previousTotal).toBe(85)
+		expect(summary.trend).toBe(-38)
 	})
 
 	it('honors a custom daily limit for the healthy band', () => {
@@ -119,6 +135,23 @@ describe('utils/energyHistory - summarizeWeek', () => {
 		expect(summary.trend).toBe(null)
 		expect(summary.trackedDays).toBe(1)
 		expect(summary.total).toBe(10)
+	})
+})
+
+describe('utils/energyHistory - rolling total', () => {
+	// Test clock is Tuesday 2019-01-01; the rolling window is 2018-12-26..2019-01-01.
+	const history = [
+		{ date: '2018-12-25', consumed: 100, completedCount: 4 },
+		{ date: '2018-12-27', consumed: 10, completedCount: 2 },
+		{ date: '2018-12-29', consumed: 20, completedCount: 4 },
+		{ date: '2018-12-30', consumed: 12, completedCount: 2 },
+		{ date: '2019-01-01', consumed: 15, completedCount: 2 },
+	]
+
+	it('sums the recent days ending today independently of the calendar week', () => {
+		expect(getRecentEnergyTotal(history, 7)).toBe(57)
+		expect(getRecentEnergyTotal(history, 3)).toBe(27)
+		expect(getRecentEnergyTotal([], 7)).toBe(0)
 	})
 })
 
@@ -185,12 +218,12 @@ describe('utils/energyHistory - weekly load alert', () => {
 		], 20)).toBe(true)
 	})
 
-	it('stores the once-per-week guard key', () => {
+	it('stores the once-per-week guard key based on the Sunday week start', () => {
 		localStorage.clear()
-		expect(getWeeklyAlertKey()).toBe('2019-W01')
+		expect(getWeeklyAlertKey()).toBe('2018-12-30')
 		expect(hasWeeklyAlertBeenShown()).toBe(false)
 		markWeeklyAlertShown()
 		expect(hasWeeklyAlertBeenShown()).toBe(true)
-		expect(localStorage.getItem(ENERGY_WEEKLY_ALERT_STORAGE_KEY)).toBe('2019-W01')
+		expect(localStorage.getItem(ENERGY_WEEKLY_ALERT_STORAGE_KEY)).toBe('2018-12-30')
 	})
 })

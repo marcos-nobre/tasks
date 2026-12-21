@@ -140,9 +140,9 @@ describe('AppNavigation/EnergyModal.vue - weekly summary', () => {
 
 	it('renders weekly bars, healthy/over classes, trend and message', () => {
 		recordEnergyDay({ date: '2018-12-25', consumed: 40, completedCount: 4 })
-		recordEnergyDay({ date: '2018-12-27', consumed: 10, completedCount: 2 })
-		recordEnergyDay({ date: '2018-12-28', consumed: 15, completedCount: 3 })
-		recordEnergyDay({ date: '2018-12-29', consumed: 20, completedCount: 4 })
+		recordEnergyDay({ date: '2018-12-30', consumed: 10, completedCount: 2 })
+		recordEnergyDay({ date: '2018-12-31', consumed: 15, completedCount: 3 })
+		recordEnergyDay({ date: '2019-01-01', consumed: 20, completedCount: 4 })
 
 		const wrapper = mountModal(createTestStore({ dailyEnergy: 15 }))
 		expect(wrapper.find('.energy-modal__weekly').exists()).toBe(true)
@@ -153,6 +153,23 @@ describe('AppNavigation/EnergyModal.vue - weekly summary', () => {
 		expect(wrapper.find('.weekly__message').text()).toContain('2')
 		expect(wrapper.find('.weekly__message').text()).toContain('3')
 		expect(wrapper.find('.energy-modal__weekly-alert').exists()).toBe(false)
+	})
+
+	it('labels the weekdays with their full names from Sunday to Saturday', () => {
+		recordEnergyDay({ date: '2018-12-30', consumed: 10, completedCount: 2 })
+		const wrapper = mountModal(createTestStore({ dailyEnergy: 15 }))
+		const labels = wrapper.findAll('.weekly__label')
+		expect(labels).toHaveLength(7)
+		const sunday = moment('2018-12-30')
+		expect(labels[0].text()).toBe(sunday.format('dddd'))
+		expect(labels[6].text()).toBe(moment('2019-01-05').format('dddd'))
+		for (let offset = 0; offset <= 6; offset++) {
+			const date = sunday.clone().add(offset, 'days')
+			const label = labels[offset].text()
+			expect(label).toBe(date.format('dddd'))
+			expect(label).not.toMatch(/\d/)
+			expect(label).not.toBe(date.format('dd'))
+		}
 	})
 
 	it('shows the weekly high load alert when three consecutive days are heavy', () => {

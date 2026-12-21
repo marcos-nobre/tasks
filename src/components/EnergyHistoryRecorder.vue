@@ -22,11 +22,11 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 
 <script>
 import {
+	getRecentEnergyTotal,
 	hasWeeklyAlertBeenShown,
 	markWeeklyAlertShown,
 	recordEnergyDay,
 	shouldShowWeeklyAlert,
-	summarizeWeek,
 } from '../utils/energyHistory.js'
 
 import { emit } from '@nextcloud/event-bus'
@@ -91,8 +91,8 @@ export default {
 			})
 			if (!hasWeeklyAlertBeenShown() && shouldShowWeeklyAlert(history, this.dailyEnergy)) {
 				markWeeklyAlertShown()
-				const summary = summarizeWeek(history, this.dailyEnergy)
-				emit('tasks:energy:weekly-load', { total: summary.total, limit: this.dailyEnergy })
+				const total = getRecentEnergyTotal(history, 7)
+				emit('tasks:energy:weekly-load', { total, limit: this.dailyEnergy })
 			}
 		},
 	},
