@@ -35,6 +35,7 @@ import moment from '@nextcloud/moment'
 
 import ICAL from 'ical.js'
 import { randomUUID } from '../utils/crypto.js'
+import { getEffectiveEnergy } from '../utils/energyTree.js'
 import { playTaskCompletionSound, playTaskDeletionSound } from '../utils/soundEffects.js'
 import { computeSubtaskCompletion, MAX_SUBTASK_COMPLETE } from '../utils/subtaskCompletion.js'
 import { parseTaskKeywords } from '../utils/taskKeywords.js'
@@ -43,6 +44,52 @@ import {
 	getNextOccurrence,
 } from '../utils/recurrenceOccurrence.js'
 
+/**
+ * Builds a lookup map from task UID to task for a list of tasks.
+ *
+ * @param {Array<Task>} tasks The tasks
+ * @return {Map<string, Task>} The task lookup
+ */
+function buildTaskUidIndex(tasks) {
+	const index = new Map()
+	for (const task of tasks) {
+		if (task?.uid) {
+			index.set(task.uid, task)
+		}
+	}
+	return index
+}
+
+/**
+ * Checks whether any ancestor of a task also belongs to the same bucket.
+ *
+ * @param {Task} task The task
+ * @param {Function} qualifies Function telling whether a task belongs to the bucket
+ * @param {Map<string, Task>} taskIndex Lookup from UID to task
+ * @return {boolean} Whether an ancestor belongs to the same bucket
+ */
+function hasAncestorInBucket(task, qualifies, taskIndex) {
+	const visited = new Set()
+	if (task.uid !== undefined && task.uid !== null) {
+		visited.add(task.uid)
+	}
+	let parentUid = task.related
+	while (parentUid) {
+		if (visited.has(parentUid)) {
+			return false
+		}
+		visited.add(parentUid)
+		const parent = taskIndex.get(parentUid)
+		if (!parent) {
+			return false
+		}
+		if (qualifies(parent)) {
+			return true
+		}
+		parentUid = parent.related
+	}
+	return false
+}
 /**
  * Checks whether a task already has the given completion percentage and a
  * matching completed state, so setting the percentage would change nothing.
@@ -340,7 +387,8 @@ const getters = {
 	},
 
 	/**
-	 * Returns all tasks completed today with an energy rating
+	 * Returns all tasks completed today with an energy rating.
+	 * Each task tree is counted once, on its highest task completed today.
 	 *
 	 * @param {object} state The store data
 	 * @param {object} getters The store getters
@@ -348,11 +396,21 @@ const getters = {
 	 */
 	energyTodayTasks: (state, getters) => {
 		const today = moment()
-		return getters.getAllTasks.filter(task => {
-			return task.completed
-				&& task.completedDateMoment.isValid()
-				&& task.completedDateMoment.isSame(today, 'day')
-				&& task.energy > 0
+		const tasks = getters.getAllTasks || []
+		const taskIndex = buildTaskUidIndex(tasks)
+		const effectiveEnergyCache = new Map()
+		const effectiveEnergy = task => {
+			if (!effectiveEnergyCache.has(task)) {
+				effectiveEnergyCache.set(task, getEffectiveEnergy(task))
+			}
+			return effectiveEnergyCache.get(task)
+		}
+		const qualifies = task => task.completed
+			&& task.completedDateMoment.isValid()
+			&& task.completedDateMoment.isSame(today, 'day')
+			&& effectiveEnergy(task) > 0
+		return tasks.filter(task => {
+			return qualifies(task) && !hasAncestorInBucket(task, qualifies, taskIndex)
 		})
 	},
 
@@ -364,21 +422,32 @@ const getters = {
 	 * @return {number} The energy consumed today
 	 */
 	energyToday: (state, getters) => {
-		return getters.energyTodayTasks.reduce((sum, task) => sum + task.energy, 0)
+		return getters.energyTodayTasks.reduce((sum, task) => sum + getEffectiveEnergy(task), 0)
 	},
 
 	/**
-	 * Returns all open tasks scheduled for today (today or overdue) with an energy rating
+	 * Returns all open tasks scheduled for today (today or overdue) with an energy rating.
+	 * Each task tree is counted once, on its highest task scheduled for today.
 	 *
 	 * @param {object} state The store data
 	 * @param {object} getters The store getters
 	 * @return {Array<Task>} The tasks scheduled for today
 	 */
 	energyPlannedTodayTasks: (state, getters) => {
-		return getters.getAllTasks.filter(task => {
-			return !task.closed
-				&& isTaskToday(task)
-				&& task.energy > 0
+		const tasks = getters.getAllTasks || []
+		const taskIndex = buildTaskUidIndex(tasks)
+		const effectiveEnergyCache = new Map()
+		const effectiveEnergy = task => {
+			if (!effectiveEnergyCache.has(task)) {
+				effectiveEnergyCache.set(task, getEffectiveEnergy(task))
+			}
+			return effectiveEnergyCache.get(task)
+		}
+		const qualifies = task => !task.closed
+			&& isTaskToday(task)
+			&& effectiveEnergy(task) > 0
+		return tasks.filter(task => {
+			return qualifies(task) && !hasAncestorInBucket(task, qualifies, taskIndex)
 		})
 	},
 
@@ -390,7 +459,7 @@ const getters = {
 	 * @return {number} The energy planned for today
 	 */
 	energyPlannedToday: (state, getters) => {
-		return getters.energyPlannedTodayTasks.reduce((sum, task) => sum + task.energy, 0)
+		return getters.energyPlannedTodayTasks.reduce((sum, task) => sum + getEffectiveEnergy(task), 0)
 	},
 }
 
