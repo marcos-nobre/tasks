@@ -1809,7 +1809,7 @@ const actions = {
 			return
 		}
 		const total = (context.getters?.energyToday || 0) + (context.getters?.energyPlannedToday || 0)
-		const limit = Number(settings.dailyEnergy) || 25
+		const limit = Number(settings.dailyEnergy) || 15
 		if (total > limit) {
 			emit('tasks:energy:limit-exceeded', { total, limit })
 		}

@@ -35,6 +35,9 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 			<p v-if="overLimit" class="energy-modal__warning">
 				{{ t('tasks', 'Today\'s energy limit exceeded') }}
 			</p>
+			<p class="energy-modal__healthy">
+				{{ t('tasks', 'Healthy range: {min}–{max} points per day', healthyBandLabel) }}
+			</p>
 
 			<h3>{{ t('tasks', 'Completed today') }}</h3>
 			<ul v-if="energyTodayTasks.length" class="energy-modal__list">
@@ -78,7 +81,7 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcModal from '@nextcloud/vue/components/NcModal'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 
-import { formatEnergy } from '../../utils/energy.js'
+import { formatEnergy, getHealthyBand } from '../../utils/energy.js'
 
 import { mapGetters, mapActions } from 'vuex'
 
@@ -111,6 +114,13 @@ export default {
 		},
 		formattedDailyEnergy() {
 			return formatEnergy(this.dailyEnergy)
+		},
+		healthyBandLabel() {
+			const band = getHealthyBand(this.dailyEnergy)
+			return {
+				min: formatEnergy(band.min),
+				max: formatEnergy(band.max),
+			}
 		},
 		overLimit() {
 			return this.energyToday > this.dailyEnergy || this.energyPlannedToday > this.dailyEnergy
@@ -165,6 +175,11 @@ export default {
 	&__warning {
 		color: var(--color-error);
 		font-weight: bold;
+	}
+
+	&__healthy {
+		color: var(--color-text-lighter);
+		margin-top: 0;
 	}
 
 	&__list {

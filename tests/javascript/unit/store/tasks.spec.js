@@ -429,6 +429,12 @@ describe('store/tasks - checkEnergyLimit action', () => {
 		expect(events).toEqual([])
 	})
 
+	it('falls back to the default limit of 15 when dailyEnergy is missing', async () => {
+		const context = createLimitContext({ task, planned: 16, dailyEnergy: 0 })
+		const events = await collectEvents(() => actions.checkEnergyLimit(context, task))
+		expect(events).toEqual([{ total: 16, limit: 15 }])
+	})
+
 	it('does not emit when the task does not count for today', async () => {
 		const otherTask = { key: 'other' }
 		const context = createLimitContext({ task: otherTask, planned: 26 })

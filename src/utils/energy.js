@@ -24,6 +24,44 @@ import moment from '@nextcloud/moment'
 export const ENERGY_REACHED_STORAGE_KEY = 'tasks:energy-notified-date'
 
 /**
+ * Returns the healthy daily energy band (60-100% of the configured limit).
+ *
+ * @param {number} limit The daily energy limit
+ * @return {{min: number, max: number}} The healthy band
+ */
+export function getHealthyBand(limit) {
+	const numericLimit = Math.max(1, Number(limit) || 15)
+	return {
+		min: Math.max(1, Math.round(numericLimit * 0.6)),
+		max: numericLimit,
+	}
+}
+
+/**
+ * Checks whether an energy value lies within the healthy daily band.
+ *
+ * @param {number} value The energy value
+ * @param {number} limit The daily energy limit
+ * @return {boolean} Whether the value is within the healthy band
+ */
+export function isInHealthyBand(value, limit) {
+	const band = getHealthyBand(limit)
+	const numericValue = Number(value)
+	return Number.isFinite(numericValue) && numericValue >= band.min && numericValue <= band.max
+}
+
+/**
+ * Returns the weekly energy target (80% of the limit over five days).
+ *
+ * @param {number} limit The daily energy limit
+ * @return {number} The weekly energy target
+ */
+export function getWeeklyTarget(limit) {
+	const numericLimit = Math.max(1, Number(limit) || 15)
+	return Math.round(numericLimit * 0.8 * 5)
+}
+
+/**
  * Formats an energy value for display (maximum one decimal digit).
  *
  * @param {number} value The energy value

@@ -36,6 +36,9 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 		<div class="energy-card__forecast">
 			{{ t('tasks', 'Planned: {planned}/{limit}', { planned: formattedEnergyPlannedToday, limit: formattedDailyEnergy }) }}
 		</div>
+		<div class="energy-card__band">
+			{{ t('tasks', 'Healthy: {min}–{max}', healthyBandLabel) }}
+		</div>
 		<EnergyModal v-if="modalOpen" @close="modalOpen = false" />
 	</li>
 </template>
@@ -43,7 +46,7 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 <script>
 import NcProgressBar from '../NcProgressBar.vue'
 import EnergyModal from './EnergyModal.vue'
-import { formatEnergy } from '../../utils/energy.js'
+import { formatEnergy, getHealthyBand } from '../../utils/energy.js'
 
 import { translate as t } from '@nextcloud/l10n'
 import LightningBolt from 'vue-material-design-icons/LightningBoltOutline.vue'
@@ -76,6 +79,13 @@ export default {
 		},
 		formattedDailyEnergy() {
 			return formatEnergy(this.dailyEnergy)
+		},
+		healthyBandLabel() {
+			const band = getHealthyBand(this.dailyEnergy)
+			return {
+				min: formatEnergy(band.min),
+				max: formatEnergy(band.max),
+			}
 		},
 		overLimit() {
 			return this.energyToday > this.dailyEnergy || this.energyPlannedToday > this.dailyEnergy
@@ -133,7 +143,8 @@ export default {
 		margin: 4px 0;
 	}
 
-	&__forecast {
+	&__forecast,
+	&__band {
 		color: var(--color-text-lighter);
 		font-size: 0.9em;
 	}
