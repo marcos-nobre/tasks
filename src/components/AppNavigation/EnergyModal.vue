@@ -91,6 +91,9 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 
 			<h3>{{ t('tasks', 'Weekly summary') }}</h3>
 			<div v-if="weeklySummary.trackedDays > 0" class="energy-modal__weekly">
+				<p v-if="hasWeeklyLoadAlert" class="energy-modal__weekly-alert">
+					{{ weeklyLoadAlertLabel }}
+				</p>
 				<div class="weekly__days">
 					<div v-for="day in weeklySummary.days"
 						:key="day.dateKey"
@@ -145,7 +148,7 @@ import NcTextField from '@nextcloud/vue/components/NcTextField'
 
 import { dayOfTask } from '../../store/storeHelper.js'
 import { formatEnergy, getHealthyBand } from '../../utils/energy.js'
-import { getEnergyHistory, summarizeWeek } from '../../utils/energyHistory.js'
+import { getEnergyHistory, shouldShowWeeklyAlert, summarizeWeek } from '../../utils/energyHistory.js'
 import { getEffectiveEnergy } from '../../utils/energyTree.js'
 
 import { mapGetters, mapActions } from 'vuex'
@@ -203,6 +206,14 @@ export default {
 		},
 		weeklySummary() {
 			return summarizeWeek(getEnergyHistory(14), this.dailyEnergy)
+		},
+		hasWeeklyLoadAlert() {
+			return shouldShowWeeklyAlert(getEnergyHistory(14), this.dailyEnergy)
+		},
+		weeklyLoadAlertLabel() {
+			return t('tasks', 'High load: {total} points in 7 days', {
+				total: formatEnergy(this.weeklySummary.total),
+			})
 		},
 		weeklyTotalLabel() {
 			return t('tasks', 'Weekly total: {total}/{target} points', {
@@ -408,6 +419,12 @@ export default {
 			color: var(--color-error);
 			font-weight: bold;
 		}
+	}
+
+	&__weekly-alert {
+		color: var(--color-warning, var(--color-error));
+		font-weight: bold;
+		margin-top: 0;
 	}
 
 	&__weekly {

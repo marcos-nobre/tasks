@@ -18,9 +18,14 @@
 
 import {
 	ENERGY_HISTORY_STORAGE_KEY,
+	ENERGY_WEEKLY_ALERT_STORAGE_KEY,
 	MAX_HISTORY_DAYS,
 	getEnergyHistory,
+	getWeeklyAlertKey,
+	hasWeeklyAlertBeenShown,
+	markWeeklyAlertShown,
 	recordEnergyDay,
+	shouldShowWeeklyAlert,
 	summarizeWeek,
 } from '../../../../src/utils/energyHistory.js'
 
@@ -114,5 +119,78 @@ describe('utils/energyHistory - summarizeWeek', () => {
 		expect(summary.trend).toBe(null)
 		expect(summary.trackedDays).toBe(1)
 		expect(summary.total).toBe(10)
+	})
+})
+
+describe('utils/energyHistory - weekly load alert', () => {
+	// The test clock is fixed at 2019-01-01T12:34:56
+	const entry = (date, consumed) => ({ date, consumed, completedCount: 1 })
+
+	it('triggers when the seven-day sum is greater than 5x the limit', () => {
+		const exact = [
+			entry('2018-12-27', 12.5),
+			entry('2018-12-28', 12.5),
+			entry('2018-12-29', 12.5),
+			entry('2018-12-30', 12.5),
+			entry('2018-12-31', 12.5),
+			entry('2019-01-01', 12.5),
+		]
+		expect(shouldShowWeeklyAlert(exact, 15)).toBe(false)
+		const above = [...exact, entry('2018-12-26', 1)]
+		expect(shouldShowWeeklyAlert(above, 15)).toBe(true)
+	})
+
+	it('triggers on three consecutive days at least 90% of the limit', () => {
+		const threeDays = [
+			entry('2018-12-30', 13.5),
+			entry('2018-12-31', 13.5),
+			entry('2019-01-01', 13.5),
+		]
+		expect(shouldShowWeeklyAlert(threeDays, 15)).toBe(true)
+
+		const twoDays = [
+			entry('2018-12-30', 13.4),
+			entry('2018-12-31', 13.5),
+			entry('2019-01-01', 13.5),
+		]
+		expect(shouldShowWeeklyAlert(twoDays, 15)).toBe(false)
+	})
+
+	it('breaks consecutive streaks on days without data', () => {
+		const history = [
+			entry('2018-12-28', 14),
+			entry('2018-12-29', 14),
+			entry('2018-12-31', 14),
+			entry('2019-01-01', 14),
+		]
+		expect(shouldShowWeeklyAlert(history, 15)).toBe(false)
+	})
+
+	it('uses the configured limit and returns false for empty history', () => {
+		expect(shouldShowWeeklyAlert([], 15)).toBe(false)
+		expect(shouldShowWeeklyAlert([
+			entry('2018-12-30', 9),
+			entry('2018-12-31', 9),
+			entry('2019-01-01', 9),
+		], 10)).toBe(true)
+		expect(shouldShowWeeklyAlert([
+			entry('2018-12-30', 9),
+			entry('2018-12-31', 9),
+			entry('2019-01-01', 9),
+		], 20)).toBe(false)
+		expect(shouldShowWeeklyAlert([
+			entry('2018-12-30', 18),
+			entry('2018-12-31', 18),
+			entry('2019-01-01', 18),
+		], 20)).toBe(true)
+	})
+
+	it('stores the once-per-week guard key', () => {
+		localStorage.clear()
+		expect(getWeeklyAlertKey()).toBe('2019-W01')
+		expect(hasWeeklyAlertBeenShown()).toBe(false)
+		markWeeklyAlertShown()
+		expect(hasWeeklyAlertBeenShown()).toBe(true)
+		expect(localStorage.getItem(ENERGY_WEEKLY_ALERT_STORAGE_KEY)).toBe('2019-W01')
 	})
 })

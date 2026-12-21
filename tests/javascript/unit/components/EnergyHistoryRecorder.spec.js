@@ -17,18 +17,25 @@
  */
 
 import EnergyHistoryRecorder from '../../../../src/components/EnergyHistoryRecorder.vue'
-import { ENERGY_HISTORY_STORAGE_KEY } from '../../../../src/utils/energyHistory.js'
+import {
+	ENERGY_HISTORY_STORAGE_KEY,
+	ENERGY_WEEKLY_ALERT_STORAGE_KEY,
+	getWeeklyAlertKey,
+	recordEnergyDay,
+} from '../../../../src/utils/energyHistory.js'
 
+import { subscribe, unsubscribe } from '@nextcloud/event-bus'
 import { shallowMount } from '@vue/test-utils'
 import { createStore } from 'vuex'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const createTestStore = ({ energyEnabled = true, energyToday = 5, tasks = [{ key: 'a' }] } = {}) => createStore({
-	state: { energyEnabled, energyToday, energyTodayTasks: tasks },
+const createTestStore = ({ energyEnabled = true, energyToday = 5, tasks = [{ key: 'a' }], dailyEnergy = 15 } = {}) => createStore({
+	state: { energyEnabled, energyToday, energyTodayTasks: tasks, dailyEnergy },
 	getters: {
 		energyEnabled: state => state.energyEnabled,
 		energyToday: state => state.energyToday,
 		energyTodayTasks: state => state.energyTodayTasks,
+		dailyEnergy: state => state.dailyEnergy,
 	},
 	mutations: {
 		setEnergyToday(state, value) {
@@ -69,5 +76,40 @@ describe('EnergyHistoryRecorder.vue', () => {
 		vi.advanceTimersByTime(5000)
 		expect(localStorage.getItem(ENERGY_HISTORY_STORAGE_KEY)).toBe(null)
 		wrapper.unmount()
+	})
+
+	it('emits the weekly load alert once per week when the history is high', () => {
+		for (const [date, consumed] of [
+			['2018-12-26', 13],
+			['2018-12-27', 13],
+			['2018-12-28', 13],
+			['2018-12-29', 13],
+			['2018-12-30', 13],
+			['2018-12-31', 13],
+		]) {
+			recordEnergyDay({ date, consumed, completedCount: 1 })
+		}
+		const events = []
+		const handler = payload => events.push(payload)
+		subscribe('tasks:energy:weekly-load', handler)
+		try {
+			const store = createTestStore({ energyToday: 0, tasks: [], dailyEnergy: 15 })
+			const wrapper = shallowMount(EnergyHistoryRecorder, {
+				global: { plugins: [store] },
+			})
+			vi.advanceTimersByTime(5000)
+			expect(events).toEqual([{ total: 78, limit: 15 }])
+			expect(localStorage.getItem(ENERGY_WEEKLY_ALERT_STORAGE_KEY)).toBe(getWeeklyAlertKey())
+
+			wrapper.unmount()
+			const secondWrapper = shallowMount(EnergyHistoryRecorder, {
+				global: { plugins: [store] },
+			})
+			vi.advanceTimersByTime(5000)
+			expect(events).toHaveLength(1)
+			secondWrapper.unmount()
+		} finally {
+			unsubscribe('tasks:energy:weekly-load', handler)
+		}
 	})
 })

@@ -27,6 +27,7 @@ import {
 import moment from '@nextcloud/moment'
 
 export const ENERGY_HISTORY_STORAGE_KEY = 'tasks:energy-history'
+export const ENERGY_WEEKLY_ALERT_STORAGE_KEY = 'tasks:energy-weekly-alert'
 export const MAX_HISTORY_DAYS = 56
 
 /**
@@ -135,6 +136,80 @@ export function getEnergyHistory(days = MAX_HISTORY_DAYS) {
 	return readHistory()
 		.filter(entry => entry.date >= oldestKey)
 		.sort((a, b) => a.date.localeCompare(b.date))
+}
+
+/**
+ * Returns the local ISO week key used for the once-per-week load alert.
+ *
+ * @return {string} The week key (YYYY-Www)
+ */
+export function getWeeklyAlertKey() {
+	return moment().format('GGGG-[W]WW')
+}
+
+/**
+ * Checks whether the weekly load alert was already shown this week.
+ *
+ * @return {boolean} Whether the alert was already shown this week
+ */
+export function hasWeeklyAlertBeenShown() {
+	try {
+		return localStorage.getItem(ENERGY_WEEKLY_ALERT_STORAGE_KEY) === getWeeklyAlertKey()
+	} catch {
+		return false
+	}
+}
+
+/**
+ * Marks the weekly load alert as shown for the current week.
+ */
+export function markWeeklyAlertShown() {
+	try {
+		localStorage.setItem(ENERGY_WEEKLY_ALERT_STORAGE_KEY, getWeeklyAlertKey())
+	} catch {
+		// Ignore storage errors (private mode, storage disabled, ...)
+	}
+}
+
+/**
+ * Checks whether the weekly load alert should be shown.
+ *
+ * Triggers when the sum of the last seven days is greater than 5 × limit,
+ * or when any three consecutive days with data reach at least 90% of the
+ * limit. Missing days break a consecutive streak.
+ *
+ * @param {Array<{date: string, consumed: number, completedCount: number}>} history The recorded history
+ * @param {number} limit The daily energy limit
+ * @return {boolean} Whether the weekly load alert should be shown
+ */
+export function shouldShowWeeklyAlert(history = [], limit = 15) {
+	const numericLimit = Math.max(1, Number(limit) || 15)
+	const byDate = new Map()
+	for (const entry of (Array.isArray(history) ? history : []).map(normalizeEntry).filter(Boolean)) {
+		byDate.set(entry.date, entry)
+	}
+	if (byDate.size === 0) {
+		return false
+	}
+	const today = moment().startOf('day')
+	const threshold = numericLimit * 0.9
+	let total = 0
+	let streak = 0
+	for (let offset = 6; offset >= 0; offset--) {
+		const dateKey = today.clone().subtract(offset, 'days').format('YYYY-MM-DD')
+		const entry = byDate.get(dateKey)
+		const consumed = entry ? entry.consumed : 0
+		total += consumed
+		if (entry && consumed >= threshold) {
+			streak++
+			if (streak >= 3) {
+				return true
+			}
+		} else {
+			streak = 0
+		}
+	}
+	return total > numericLimit * 5
 }
 
 /**

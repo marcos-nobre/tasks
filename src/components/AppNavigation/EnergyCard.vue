@@ -39,6 +39,9 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 		<div class="energy-card__band">
 			{{ t('tasks', 'Healthy: {min}–{max}', healthyBandLabel) }}
 		</div>
+		<div v-if="weeklyAlert" class="energy-card__weekly-alert">
+			{{ weeklyAlertLabel }}
+		</div>
 		<EnergyModal v-if="modalOpen" @close="modalOpen = false" />
 	</li>
 </template>
@@ -47,7 +50,9 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 import NcProgressBar from '../NcProgressBar.vue'
 import EnergyModal from './EnergyModal.vue'
 import { formatEnergy, getHealthyBand } from '../../utils/energy.js'
+import { getEnergyHistory, shouldShowWeeklyAlert, summarizeWeek } from '../../utils/energyHistory.js'
 
+import { subscribe, unsubscribe } from '@nextcloud/event-bus'
 import { translate as t } from '@nextcloud/l10n'
 import LightningBolt from 'vue-material-design-icons/LightningBoltOutline.vue'
 
@@ -63,6 +68,7 @@ export default {
 	data() {
 		return {
 			modalOpen: false,
+			weeklyAlert: null,
 		}
 	},
 	computed: {
@@ -93,9 +99,43 @@ export default {
 		consumedPercentage() {
 			return Math.min(100, Math.round(this.energyToday / this.dailyEnergy * 100))
 		},
+		weeklyAlertLabel() {
+			if (!this.weeklyAlert) {
+				return ''
+			}
+			return t('tasks', 'High load: {total} points in 7 days', {
+				total: formatEnergy(this.weeklyAlert.total),
+			})
+		},
+	},
+	watch: {
+		dailyEnergy() {
+			this.refreshWeeklyAlert()
+		},
+	},
+	mounted() {
+		subscribe('tasks:energy:weekly-load', this.onWeeklyLoad)
+		this.refreshWeeklyAlert()
+	},
+	beforeUnmount() {
+		unsubscribe('tasks:energy:weekly-load', this.onWeeklyLoad)
 	},
 	methods: {
 		t,
+
+		onWeeklyLoad({ total, limit }) {
+			this.weeklyAlert = { total, limit }
+		},
+
+		refreshWeeklyAlert() {
+			const history = getEnergyHistory(14)
+			if (shouldShowWeeklyAlert(history, this.dailyEnergy)) {
+				const summary = summarizeWeek(history, this.dailyEnergy)
+				this.weeklyAlert = { total: summary.total, limit: this.dailyEnergy }
+			} else {
+				this.weeklyAlert = null
+			}
+		},
 	},
 }
 </script>
@@ -147,6 +187,12 @@ export default {
 	&__band {
 		color: var(--color-text-lighter);
 		font-size: 0.9em;
+	}
+
+	&__weekly-alert {
+		color: var(--color-warning, var(--color-error));
+		font-size: 0.9em;
+		font-weight: bold;
 	}
 }
 </style>

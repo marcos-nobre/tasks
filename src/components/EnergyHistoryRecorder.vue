@@ -21,7 +21,15 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 </template>
 
 <script>
-import { recordEnergyDay } from '../utils/energyHistory.js'
+import {
+	hasWeeklyAlertBeenShown,
+	markWeeklyAlertShown,
+	recordEnergyDay,
+	shouldShowWeeklyAlert,
+	summarizeWeek,
+} from '../utils/energyHistory.js'
+
+import { emit } from '@nextcloud/event-bus'
 
 import { mapGetters } from 'vuex'
 
@@ -39,6 +47,7 @@ export default {
 			'energyToday',
 			'energyTodayTasks',
 			'energyEnabled',
+			'dailyEnergy',
 		]),
 	},
 	watch: {
@@ -76,10 +85,15 @@ export default {
 			if (!this.energyEnabled) {
 				return
 			}
-			recordEnergyDay({
+			const history = recordEnergyDay({
 				consumed: Number(this.energyToday) || 0,
 				completedCount: (this.energyTodayTasks || []).length,
 			})
+			if (!hasWeeklyAlertBeenShown() && shouldShowWeeklyAlert(history, this.dailyEnergy)) {
+				markWeeklyAlertShown()
+				const summary = summarizeWeek(history, this.dailyEnergy)
+				emit('tasks:energy:weekly-load', { total: summary.total, limit: this.dailyEnergy })
+			}
 		},
 	},
 }

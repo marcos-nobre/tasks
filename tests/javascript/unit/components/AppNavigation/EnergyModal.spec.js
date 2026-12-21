@@ -152,5 +152,16 @@ describe('AppNavigation/EnergyModal.vue - weekly summary', () => {
 		expect(wrapper.find('.weekly__trend').exists()).toBe(true)
 		expect(wrapper.find('.weekly__message').text()).toContain('2')
 		expect(wrapper.find('.weekly__message').text()).toContain('3')
+		expect(wrapper.find('.energy-modal__weekly-alert').exists()).toBe(false)
+	})
+
+	it('shows the weekly high load alert when three consecutive days are heavy', () => {
+		recordEnergyDay({ date: '2018-12-30', consumed: 14, completedCount: 2 })
+		recordEnergyDay({ date: '2018-12-31', consumed: 14, completedCount: 2 })
+		recordEnergyDay({ date: '2019-01-01', consumed: 14, completedCount: 2 })
+
+		const wrapper = mountModal(createTestStore({ dailyEnergy: 15 }))
+		expect(wrapper.find('.energy-modal__weekly-alert').exists()).toBe(true)
+		expect(wrapper.find('.energy-modal__weekly-alert').text()).toContain('42')
 	})
 })
