@@ -26,7 +26,7 @@ This repository is a fork of the Nextcloud Tasks app that adds the following fea
 * **Shortcut button to show or hide subtasks in the list**: show/hide all subtasks and completed subtasks in the list header, with a counter for hidden subtasks
 * **Automatically load completed tasks**: optionally load completed tasks on start and filter them by period (1, 3, 6 or 12 months, or all completed)
 * **Task completion and deletion sounds**: optional audible feedback feature (you can choose whether it is on or off). You pick the completion and deletion sounds in the Tasks settings page.
-* **Task settings page**: the Tasks settings open as a full page in the main area instead of a collapsible panel in the sidebar.
+* **Task settings page**: the Tasks settings open as a centered full page in the main area, with switches and a tooltip explaining each option, instead of a collapsible panel in the sidebar.
 * **Brazilian Portuguese (pt_BR)**: manual pt_BR translations kept in sync in `l10n/pt_BR.json` and `l10n/pt_BR.js`
 
 ### Português (pt_BR)
@@ -43,7 +43,7 @@ Este repositório é um fork do app Tasks do Nextcloud que adiciona as seguintes
 * **Botão de atalho para mostrar ou ocultar subtarefas da lista**: mostre/oculte todas as subtarefas e as subtarefas concluídas no cabeçalho da lista, com um contador das subtarefas ocultas
 * **Carregar automaticamente tarefas concluídas**: carregue opcionalmente as tarefas concluídas ao iniciar e filtre por período (1, 3, 6 ou 12 meses, ou todas as concluídas)
 * **Sons de conclusão e exclusão de tarefas**: recurso de retorno sonoro opcional (você pode escolher se ele estará ativo ou desativado). Você escolhe o som de conclusão e exclusão na página de configurações do Tasks.
-* **Página de configurações do Tasks**: as configurações do Tasks abrem como uma página na área principal em vez de um painel recolhível na barra lateral.
+* **Página de configurações do Tasks**: as configurações do Tasks abrem como uma página centralizada na área principal, com switches e um tooltip explicando cada opção, em vez de um painel recolhível na barra lateral.
 * **Português do Brasil (pt_BR)**: traduções pt_BR manuais mantidas em sincronia em `l10n/pt_BR.json` e `l10n/pt_BR.js`
 
 ## Installation
