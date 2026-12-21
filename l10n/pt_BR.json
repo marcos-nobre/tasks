@@ -448,6 +448,10 @@
     "Overdue" : "Atrasadas",
     "{energy} points" : "{energy} pontos",
     "No tasks planned for the next 7 days" : "Nenhuma tarefa planejada para os próximos 7 dias",
-    "_{count} task_::_{count} tasks_" : ["{count} tarefa", "{count} tarefas", "{count} tarefas"]
+    "_{count} task_::_{count} tasks_" : ["{count} tarefa", "{count} tarefas", "{count} tarefas"],
+    "Fits in what is left today ({remaining} points)" : "Cabe no que resta hoje ({remaining} pontos)",
+    "No open tasks fit in the remaining energy today" : "Nenhuma tarefa aberta cabe na energia restante de hoje",
+    "No date" : "Sem data",
+    "_In {count} day_::_In {count} days_" : ["Em {count} dia", "Em {count} dias", "Em {count} dias"]
 },"pluralForm" :"nplurals=3; plural=(n == 0 || n == 1) ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;"
 }
