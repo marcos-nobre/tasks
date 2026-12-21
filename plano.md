@@ -94,7 +94,7 @@ semanal, feedback estimado × real, resumo por tags, calibração sugerida e wid
 
 - [x] Fase 1 — Recalibrar limite diário para 15 e faixa saudável 60–100%
 - [x] Fase 2 — Anti-dupla-contagem pai × subtarefa
-- [ ] Fase 3 — Previsão de energia por dia da semana (7 dias)
+- [x] Fase 3 — Previsão de energia por dia da semana (7 dias)
 - [ ] Fase 4 — “Tarefas que cabem hoje” no modal (somente leitura)
 - [ ] Fase 5 — Histórico diário + resumo semanal
 - [ ] Fase 6 — Alerta de carga semanal (janela móvel)
@@ -174,22 +174,22 @@ README/tooltip; proteção de ciclo é obrigatória.
 sobrecarregar.
 
 ### Checklist
-- [ ] `src/store/storeHelper.js`: exportar `dayOfTask` (hoje interno; usar mesma lógica
+- [x] `src/store/storeHelper.js`: exportar `dayOfTask` (hoje interno; usar mesma lógica
       start/due-first; atrasadas com diff negativo).
-- [ ] `src/store/tasks.js`: getter `energyPlannedByDay` → 7 entradas
+- [x] `src/store/tasks.js`: getter `energyPlannedByDay` → 7 entradas
       `{ date, tasks, energy, overdue }`; tarefas `!closed` com `getEffectiveEnergy > 0`;
       atrasadas (`diff < 0`) entram no balde de hoje com `overdue: true`; aplicar a regra de
       árvore da Fase 2 dentro de cada balde; soma com `getEffectiveEnergy`.
-- [ ] `src/components/AppNavigation/EnergyModal.vue`: nova seção “Próximos dias” (após
+- [x] `src/components/AppNavigation/EnergyModal.vue`: nova seção “Próximos dias” (após
       “Scheduled for today”) com uma linha por dia (`dias da semana` localizado, energia
       formatada com `formatEnergy`, contagem de tarefas); destaque em erro quando
       `energy > dailyEnergy`; selo “atrasadas” no balde de hoje; estado vazio.
-- [ ] `l10n/pt_BR.json` + `l10n/pt_BR.js`: novas chaves (título, selo atrasado, contagem).
-- [ ] `README.md`: bullet nas duas listas.
-- [ ] Testes em `tests/javascript/unit/store/tasks.spec.js`: agrupamento por dia, atrasadas
+- [x] `l10n/pt_BR.json` + `l10n/pt_BR.js`: novas chaves (título, selo atrasado, contagem).
+- [x] `README.md`: bullet nas duas listas.
+- [x] Testes em `tests/javascript/unit/store/tasks.spec.js`: agrupamento por dia, atrasadas
       no balde de hoje, roll-up de árvore por balde, tarefa sem nota fora, limite
       personalizado; teste leve do modal se aplicável.
-- [ ] Verificação: `npm test`, `npm run lint`; manual: tarefas hoje/amanhã/+3/atrasada →
+- [x] Verificação: `npm test`, `npm run lint`; manual: tarefas hoje/amanhã/+3/atrasada →
       linhas e destaque corretos.
 
 **Riscos**: `dayOfTask` usa primeiro de start/due (tarefa com start antes do due aparece no
