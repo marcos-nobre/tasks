@@ -28,12 +28,14 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 		</NcAppContent>
 
 		<RouterView name="AppSidebar" />
+		<EnergyHistoryRecorder />
 		<EnergyLimitModal />
 	</NcContent>
 </template>
 
 <script>
 import AppNavigation from './views/AppNavigation.vue'
+import EnergyHistoryRecorder from './components/EnergyHistoryRecorder.vue'
 import EnergyLimitModal from './components/EnergyLimitModal.vue'
 import client from './services/cdav.js'
 import { getCompletedSince } from './utils/completedTasks.js'
@@ -50,6 +52,7 @@ export default {
 	name: 'App',
 	components: {
 		AppNavigation,
+		EnergyHistoryRecorder,
 		EnergyLimitModal,
 		NcAppContent,
 		NcContent,

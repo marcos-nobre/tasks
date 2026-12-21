@@ -89,6 +89,40 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 				{{ t('tasks', 'No open tasks fit in the remaining energy today') }}
 			</p>
 
+			<h3>{{ t('tasks', 'Weekly summary') }}</h3>
+			<div v-if="weeklySummary.trackedDays > 0" class="energy-modal__weekly">
+				<div class="weekly__days">
+					<div v-for="day in weeklySummary.days"
+						:key="day.dateKey"
+						class="weekly__day"
+						:class="{
+							'weekly__day--in-band': day.inBand,
+							'weekly__day--over': day.consumed > dailyEnergy
+						}">
+						<span class="weekly__value">{{ formatDayValue(day.consumed) }}</span>
+						<div class="weekly__bar-wrap">
+							<div class="weekly__bar" :style="weeklyBarStyle(day)" />
+						</div>
+						<span class="weekly__label">{{ shortDayLabel(day.date) }}</span>
+					</div>
+				</div>
+				<p class="weekly__totals">
+					{{ weeklyTotalLabel }}
+				</p>
+				<p class="weekly__average">
+					{{ weeklyAverageLabel }}
+				</p>
+				<p v-if="weeklyTrend" class="weekly__trend">
+					{{ weeklyTrend }}
+				</p>
+				<p class="weekly__message">
+					{{ weeklyMessage }}
+				</p>
+			</div>
+			<p v-else class="energy-modal__empty">
+				{{ t('tasks', 'No energy history recorded yet') }}
+			</p>
+
 			<h3>{{ t('tasks', 'Daily energy') }}</h3>
 			<form class="energy-modal__form" @submit.prevent="saveDailyEnergy">
 				<NcTextField v-model="newDailyEnergy"
@@ -111,6 +145,7 @@ import NcTextField from '@nextcloud/vue/components/NcTextField'
 
 import { dayOfTask } from '../../store/storeHelper.js'
 import { formatEnergy, getHealthyBand } from '../../utils/energy.js'
+import { getEnergyHistory, summarizeWeek } from '../../utils/energyHistory.js'
 import { getEffectiveEnergy } from '../../utils/energyTree.js'
 
 import { mapGetters, mapActions } from 'vuex'
@@ -166,6 +201,36 @@ export default {
 		overLimit() {
 			return this.energyToday > this.dailyEnergy || this.energyPlannedToday > this.dailyEnergy
 		},
+		weeklySummary() {
+			return summarizeWeek(getEnergyHistory(14), this.dailyEnergy)
+		},
+		weeklyTotalLabel() {
+			return t('tasks', 'Weekly total: {total}/{target} points', {
+				total: formatEnergy(this.weeklySummary.total),
+				target: formatEnergy(this.weeklySummary.target),
+			})
+		},
+		weeklyAverageLabel() {
+			return t('tasks', 'Daily average: {average} points', {
+				average: formatEnergy(this.weeklySummary.average),
+			})
+		},
+		weeklyTrend() {
+			if (!this.weeklySummary.hasPreviousWeek) {
+				return ''
+			}
+			const trend = this.weeklySummary.trend
+			const sign = trend > 0 ? '+' : ''
+			return t('tasks', 'Compared to the previous week: {change} points', {
+				change: `${sign}${formatEnergy(trend)}`,
+			})
+		},
+		weeklyMessage() {
+			return t('tasks', 'You stayed in the healthy range on {days} of {tracked} days', {
+				days: this.weeklySummary.daysInBand,
+				tracked: this.weeklySummary.trackedDays,
+			})
+		},
 	},
 	created() {
 		this.newDailyEnergy = String(this.dailyEnergy)
@@ -180,6 +245,20 @@ export default {
 
 		dayLabel(date) {
 			return date.format('ddd, D')
+		},
+
+		shortDayLabel(date) {
+			return date.format('dd')
+		},
+
+		formatDayValue(value) {
+			return formatEnergy(value)
+		},
+
+		weeklyBarStyle(day) {
+			const limit = Math.max(1, Number(this.dailyEnergy) || 15)
+			const percent = Math.min(100, Math.max(0, day.consumed / limit * 100))
+			return { height: `${percent}%` }
 		},
 
 		relativeDay(task) {
@@ -328,6 +407,69 @@ export default {
 		&--over .day__energy {
 			color: var(--color-error);
 			font-weight: bold;
+		}
+	}
+
+	&__weekly {
+		margin-bottom: 16px;
+
+		.weekly {
+			&__days {
+				display: flex;
+				align-items: flex-end;
+				gap: 8px;
+				margin-bottom: 12px;
+			}
+
+			&__day {
+				flex: 1;
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				gap: 4px;
+				min-width: 0;
+			}
+
+			&__bar-wrap {
+				width: 100%;
+				height: 60px;
+				display: flex;
+				align-items: flex-end;
+				background-color: var(--color-background-dark);
+				border-radius: var(--border-radius);
+				overflow: hidden;
+			}
+
+			&__bar {
+				width: 100%;
+				background-color: var(--color-primary-element);
+			}
+
+			&__label,
+			&__value {
+				color: var(--color-text-lighter);
+				font-size: 0.8em;
+				white-space: nowrap;
+			}
+
+			&__totals {
+				font-weight: bold;
+			}
+
+			&__message,
+			&__trend,
+			&__average {
+				color: var(--color-text-lighter);
+				margin: 4px 0;
+			}
+		}
+
+		.weekly__day--in-band .weekly__bar {
+			background-color: var(--color-success);
+		}
+
+		.weekly__day--over .weekly__bar {
+			background-color: var(--color-error);
 		}
 	}
 

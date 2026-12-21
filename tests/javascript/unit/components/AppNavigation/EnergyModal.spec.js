@@ -17,11 +17,12 @@
  */
 
 import EnergyModal from '../../../../../src/components/AppNavigation/EnergyModal.vue'
+import { recordEnergyDay } from '../../../../../src/utils/energyHistory.js'
 
 import { shallowMount } from '@vue/test-utils'
 import moment from '@nextcloud/moment'
 import { createStore } from 'vuex'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 
 const createDay = (offset, energy = 0, tasks = [], overdue = false) => ({
 	date: moment().startOf('day').add(offset, 'days'),
@@ -68,6 +69,10 @@ const mountModal = (store) => shallowMount(EnergyModal, {
 })
 
 describe('AppNavigation/EnergyModal.vue - upcoming days', () => {
+	beforeEach(() => {
+		localStorage.clear()
+	})
+
 	it('renders seven day rows with energy highlight and overdue badge', () => {
 		const days = Array.from({ length: 7 }, (_, index) => createDay(index))
 		days[0] = createDay(0, 10, [{ key: 'a' }], true)
@@ -119,5 +124,33 @@ describe('AppNavigation/EnergyModal.vue - upcoming days', () => {
 		const wrapper = mountModal(createTestStore({ remaining: 0, fittingTasks: [] }))
 		expect(wrapper.find('.energy-modal__days').exists()).toBe(false)
 		expect(wrapper.find('.energy-modal__empty').exists()).toBe(true)
+	})
+})
+
+describe('AppNavigation/EnergyModal.vue - weekly summary', () => {
+	beforeEach(() => {
+		localStorage.clear()
+	})
+
+	it('shows the empty state when no history is recorded', () => {
+		const wrapper = mountModal(createTestStore())
+		expect(wrapper.find('.energy-modal__weekly').exists()).toBe(false)
+		expect(wrapper.find('.energy-modal__empty').exists()).toBe(true)
+	})
+
+	it('renders weekly bars, healthy/over classes, trend and message', () => {
+		recordEnergyDay({ date: '2018-12-25', consumed: 40, completedCount: 4 })
+		recordEnergyDay({ date: '2018-12-27', consumed: 10, completedCount: 2 })
+		recordEnergyDay({ date: '2018-12-28', consumed: 15, completedCount: 3 })
+		recordEnergyDay({ date: '2018-12-29', consumed: 20, completedCount: 4 })
+
+		const wrapper = mountModal(createTestStore({ dailyEnergy: 15 }))
+		expect(wrapper.find('.energy-modal__weekly').exists()).toBe(true)
+		expect(wrapper.findAll('.weekly__day')).toHaveLength(7)
+		expect(wrapper.findAll('.weekly__day--in-band')).toHaveLength(2)
+		expect(wrapper.findAll('.weekly__day--over')).toHaveLength(1)
+		expect(wrapper.find('.weekly__trend').exists()).toBe(true)
+		expect(wrapper.find('.weekly__message').text()).toContain('2')
+		expect(wrapper.find('.weekly__message').text()).toContain('3')
 	})
 })
