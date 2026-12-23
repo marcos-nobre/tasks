@@ -39,8 +39,9 @@ Já implementado:
 - `src/store/settings.js` + `lib/Service/SettingsService.php`: `energyEnabled` e
   `dailyEnergy` (**default ainda 25**).
 - UI: `src/components/AppNavigation/EnergyCard.vue` (card no menu lateral: consumido/previsto
-  vs. limite, barra, abre o modal), `EnergyModal.vue` (listas concluídas/agendadas e edição
-  do limite diário), `src/components/EnergyLimitModal.vue` (variantes `exceeded` ao definir
+  vs. limite, barra; hoje é um link para a página `src/views/AppContent/EnergyDashboard.vue`
+  em `/energy`, que substituiu o antigo `EnergyModal.vue`), `src/components/EnergyLimitModal.vue`
+  (variantes `exceeded` ao definir
   notas e `reached` ao atingir o limite, uma vez por dia), `src/components/AppSidebar/
   EnergySliderItem.vue` + grupo “Nível de esforço” em `src/views/AppSidebar.vue`
   (Duração/Complexidade), ícone ⚡ + energia na lista (`src/components/TaskBody.vue`),
@@ -98,9 +99,9 @@ semanal, feedback estimado × real, resumo por tags, calibração sugerida e wid
 - [x] Fase 4 — “Tarefas que cabem hoje” no modal (somente leitura)
 - [x] Fase 5 — Histórico diário + resumo semanal
 - [x] Fase 6 — Alerta de carga semanal (janela móvel)
-- [ ] Fase 7 — Feedback estimado × real (calibração de notas)
-- [ ] Fase 8 — Resumo semanal por categoria (tags)
-- [ ] Fase 9 — Calibração sugerida do limite diário (~2 semanas de dados)
+- [ ] Fase 7 — Feedback estimado × real (calibração de notas) — **backlog**
+- [x] Fase 8 — Resumo semanal por categoria (tags) — implementado no dashboard de energia
+- [x] Fase 9 — Calibração sugerida do limite diário (~2 semanas de dados) — implementado no dashboard de energia
 - [ ] Fase 10 — Widget de energia no dashboard do Nextcloud
 
 ---
@@ -284,7 +285,10 @@ arranjo da semana/drag).
 
 ---
 
-## Fase 7 — Feedback estimado × real (calibração de notas)
+## Fase 7 — Feedback estimado × real (calibração de notas) — **backlog**
+
+> **Decisão:** deixado no backlog para uma implementação futura; não faz parte do dashboard de
+> energia. Exige gravar uma informação nova na tarefa, o que não foi feito nesta entrega.
 
 **Objetivo**: combater a falha de planejamento (pessoas subestimam o próprio tempo) com
 feedback de duração (estratégia recomendada na pesquisa).
@@ -312,44 +316,48 @@ locais como nas demais fases.
 
 ---
 
-## Fase 8 — Resumo semanal por categoria (tags)
+## Fase 8 — Resumo semanal por categoria (tags) — concluída
 
 **Objetivo**: mostrar para onde vai a energia (trabalho/casa/saúde) para autoavaliação.
 
 ### Checklist
-- [ ] `src/utils/energyHistory.js`: incluir tags/energia por tag no snapshot ou calcular
-      agrupamento semanal (`byTag` com soma de pontos; tarefas sem tag em “Sem categoria”;
-      tarefa com várias tags — decidir contagem: atribuir energia proporcional ou listar em
-      cada tag; registrar decisão no código/teste).
-- [ ] `src/components/AppNavigation/EnergyModal.vue` (seção “Por categoria” no resumo
-      semanal): barras/listas por tag com pontos e % do total.
-- [ ] `l10n/pt_BR.json` + `l10n/pt_BR.js`; `README.md` nas duas listas.
-- [ ] Testes: agrupamento por tag, tarefa multi-tag, sem tag, semana sem dados.
-- [ ] Verificação: `npm test`, `npm run lint`; manual com tags “trabalho”/“casa”.
+- [x] `src/utils/energyDashboard.js`: `buildTagDistribution(contributions, maxTags)` calcula o
+      agrupamento semanal por tag (`byTag` com soma de pontos; tarefa sem tag em “Sem
+      categoria”; tarefa com várias tags — decisão: dividir a energia igualmente entre as
+      tags para não duplicar o total; tags além das 8 primeiras agrupadas em “Outras”).
+- [x] `src/views/AppContent/EnergyDashboard.vue` + `src/components/EnergyDashboard/EnergyDistribution.vue`
+      (seção “Por categoria”/“Energia por tag” no resumo semanal): barras horizontais por tag
+      com pontos e % do total; também inclui o gráfico de rosca por listas.
+- [x] `l10n/pt_BR.json` + `l10n/pt_BR.js`; `README.md` nas duas listas.
+- [x] Testes: `tests/javascript/unit/utils/energyDashboard.spec.js` (agrupamento por tag,
+      tarefa multi-tag, sem tag, “Outras”, semana sem dados).
+- [x] Verificação: `npm test`, `npm run lint`; manual com tags “trabalho”/“casa”.
 
-**Riscos**: multi-tag pode distorcer soma se contada em todas — documentar critério.
+**Riscos**: multi-tag pode distorcer soma se contada em todas — critério de divisão igual
+documentado no código e nos testes.
 
 ---
 
-## Fase 9 — Calibração sugerida do limite diário (~2 semanas de dados)
+## Fase 9 — Calibração sugerida do limite diário (~2 semanas de dados) — concluída
 
 **Objetivo**: após ~14 dias de histórico, *sugerir* um limite pessoal com base nos dias
 bons (não aplicar automaticamente).
 
 ### Checklist
-- [ ] `src/utils/energyHistory.js`: `suggestDailyLimit(history)` (ex.: mediana/percentil
-      dos dias concluídos dentro da faixa ou dos dias com maior consumo sem estouro),
-      retornar `null` com amostra insuficiente (< ~10 dias com dados).
-- [ ] `src/components/AppNavigation/EnergyModal.vue`: aviso com sugestão e botão “Usar
-      sugestão” que chama `setSetting({ type: 'dailyEnergy', value })` (ação explícita do
-      usuário); não alterar sem confirmação.
-- [ ] `l10n/pt_BR.json` + `l10n/pt_BR.js`; `README.md` nas duas listas.
-- [ ] Testes: amostra insuficiente → null; cálculo determinístico com histórico sintético;
+- [x] `src/utils/energyHistory.js`: `suggestDailyEnergyLimit(history)` usa a janela móvel de
+      28 dias, exige amostra mínima de 10 dias registrados (dias sem registro não contam
+      como zero) e sugere o percentil 75 do consumo diário arredondado para cima, mínimo 1;
+      retorna `{ suggestion, sampleSize, requiredSampleSize, windowDays }`.
+- [x] `src/views/AppContent/EnergyDashboard.vue` + `src/components/EnergyDashboard/EnergyLimitCard.vue`:
+      aviso com sugestão, amostra e explicação, e botão “Usar sugestão” que chama
+      `setSetting({ type: 'dailyEnergy', value })` somente após confirmação explícita.
+- [x] `l10n/pt_BR.json` + `l10n/pt_BR.js`; `README.md` nas duas listas.
+- [x] Testes: amostra insuficiente → null; cálculo determinístico com histórico sintético;
       botão aplica o valor via mock de `setSetting`.
-- [ ] Verificação: `npm test`, `npm run lint`.
+- [x] Verificação: `npm test`, `npm run lint`.
 
-**Riscos**: sugestão baseada em dados parciais/locais pode enviesar — exigir mínimo de dias e
-manter texto “sugestão, não regra”.
+**Riscos**: sugestão baseada em dados parciais pode enviesar — mínimo de dias exigido e texto
+“sugestão, não regra”.
 
 ---
 
