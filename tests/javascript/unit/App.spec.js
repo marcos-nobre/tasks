@@ -53,7 +53,7 @@ describe('App.vue - fetchTasks', () => {
 		const calls = completedCalls(store)
 		expect(calls).toHaveLength(1)
 		expect(calls[0][1].completedSince).toBe(getTodayCompletedSince())
-		expect(calls[0][1].completedSince).toBe('20190101T000000Z')
+		expect(calls[0][1].completedSince).toBe(moment().startOf('day').utc().format('YYYYMMDDTHHmmss[Z]'))
 		expect(fakeThis.loading).toBe(false)
 	})
 

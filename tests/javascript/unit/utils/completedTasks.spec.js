@@ -59,10 +59,11 @@ describe('utils/completedTasks', () => {
 		expect(shouldLoadTodayCompletedTasks(false, true)).toBe(false)
 	})
 
-	it('returns the UTC start of today for today\'s completed tasks', () => {
-		const expected = moment.utc().startOf('day').format('YYYYMMDDTHHmmss[Z]')
+	it('returns the UTC start of the local day for today\'s completed tasks', () => {
+		const expected = moment().startOf('day').utc().format('YYYYMMDDTHHmmss[Z]')
 		expect(getTodayCompletedSince()).toBe(expected)
 		expect(getTodayCompletedSince()).toMatch(/^\d{8}T\d{6}Z$/)
-		expect(getTodayCompletedSince()).toBe('20190101T000000Z')
+		expect(moment.utc(getTodayCompletedSince(), 'YYYYMMDDTHHmmss[Z]').valueOf())
+			.toBe(moment().startOf('day').valueOf())
 	})
 })

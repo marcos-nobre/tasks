@@ -72,8 +72,11 @@ export function shouldLoadTodayCompletedTasks(energyEnabled, loadCompletedOnStar
 /**
  * Returns the CalDAV UTC start filter for today's completed tasks.
  *
+ * The daily energy totals are computed on local days, so the filter starts at
+ * the local midnight converted to UTC instead of UTC midnight.
+ *
  * @return {string} Basic UTC date-time (YYYYMMDDTHHmmssZ)
  */
 export function getTodayCompletedSince() {
-	return moment.utc().startOf('day').format('YYYYMMDDTHHmmss[Z]')
+	return moment().startOf('day').utc().format('YYYYMMDDTHHmmss[Z]')
 }
