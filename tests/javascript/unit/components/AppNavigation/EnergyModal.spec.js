@@ -161,15 +161,13 @@ describe('AppNavigation/EnergyModal.vue - weekly summary', () => {
 		const labels = wrapper.findAll('.weekly__label')
 		expect(labels).toHaveLength(7)
 		const sunday = moment('2018-12-30')
-		expect(labels[0].text()).toBe(sunday.format('dddd'))
-		expect(labels[6].text()).toBe(moment('2019-01-05').format('dddd'))
-		for (let offset = 0; offset <= 6; offset++) {
-			const date = sunday.clone().add(offset, 'days')
-			const label = labels[offset].text()
-			expect(label).toBe(date.format('dddd'))
-			expect(label).not.toMatch(/\d/)
-			expect(label).not.toBe(date.format('dd'))
-		}
+		const expected = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+		expected.forEach((label, offset) => {
+			const text = labels[offset].text()
+			expect(text).toBe(label)
+			expect(text).not.toMatch(/\d/)
+			expect(text).not.toBe(sunday.clone().add(offset, 'days').format('DD'))
+		})
 	})
 
 	it('shows the weekly high load alert when three consecutive days are heavy', () => {

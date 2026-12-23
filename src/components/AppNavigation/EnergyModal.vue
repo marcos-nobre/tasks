@@ -158,6 +158,8 @@ import { getEffectiveEnergy } from '../../utils/energyTree.js'
 
 import { mapGetters, mapActions } from 'vuex'
 
+const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+
 export default {
 	name: 'EnergyModal',
 	components: {
@@ -267,7 +269,7 @@ export default {
 		},
 
 		weekdayLabel(date) {
-			return date.format('dddd')
+			return t('tasks', WEEKDAY_NAMES[date.day()])
 		},
 
 		formatDayValue(value) {
