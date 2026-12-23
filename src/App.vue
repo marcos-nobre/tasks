@@ -38,7 +38,11 @@ import AppNavigation from './views/AppNavigation.vue'
 import EnergyHistoryRecorder from './components/EnergyHistoryRecorder.vue'
 import EnergyLimitModal from './components/EnergyLimitModal.vue'
 import client from './services/cdav.js'
-import { getCompletedSince } from './utils/completedTasks.js'
+import {
+	getCompletedSince,
+	getTodayCompletedSince,
+	shouldLoadTodayCompletedTasks,
+} from './utils/completedTasks.js'
 
 import { emit, subscribe, unsubscribe } from '@nextcloud/event-bus'
 import { translate as t } from '@nextcloud/l10n'
@@ -117,10 +121,25 @@ export default {
 		 */
 		fetchTasks() {
 			// wait for all calendars to have fetched their tasks
-			Promise.all(this.calendars.map(calendar =>
+			return Promise.all(this.calendars.map(calendar =>
 				this.$store.dispatch('getTasksFromCalendar', { calendar, completed: false, related: null }),
 			)).then(() => {
-				if (!this.$store.getters.loadCompletedOnStart) {
+				const loadCompletedOnStart = this.$store.getters.loadCompletedOnStart
+				if (!loadCompletedOnStart) {
+					// The energy feature needs the tasks completed today to keep
+					// the daily totals correct, even without the automatic
+					// loading of completed tasks.
+					if (shouldLoadTodayCompletedTasks(this.$store.getters.energyEnabled, loadCompletedOnStart)) {
+						const completedSince = getTodayCompletedSince()
+						return Promise.all(this.calendars.map(calendar =>
+							this.$store.dispatch('getTasksFromCalendar', {
+								calendar,
+								completed: true,
+								related: null,
+								completedSince,
+							}),
+						))
+					}
 					return
 				}
 				const completedSince = getCompletedSince(this.$store.getters.completedMonths)

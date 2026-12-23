@@ -20,7 +20,9 @@ import {
 	COMPLETED_MONTHS_OPTIONS,
 	DEFAULT_COMPLETED_MONTHS,
 	getCompletedSince,
+	getTodayCompletedSince,
 	normalizeCompletedMonths,
+	shouldLoadTodayCompletedTasks,
 } from '../../../../src/utils/completedTasks.js'
 
 import moment from '@nextcloud/moment'
@@ -48,5 +50,19 @@ describe('utils/completedTasks', () => {
 			expect(getCompletedSince(months)).toBe(expected)
 			expect(getCompletedSince(months)).toMatch(/^\d{8}T\d{6}Z$/)
 		})
+	})
+
+	it('loads today\'s completed tasks only for the energy feature without auto-load', () => {
+		expect(shouldLoadTodayCompletedTasks(true, false)).toBe(true)
+		expect(shouldLoadTodayCompletedTasks(true, true)).toBe(false)
+		expect(shouldLoadTodayCompletedTasks(false, false)).toBe(false)
+		expect(shouldLoadTodayCompletedTasks(false, true)).toBe(false)
+	})
+
+	it('returns the UTC start of today for today\'s completed tasks', () => {
+		const expected = moment.utc().startOf('day').format('YYYYMMDDTHHmmss[Z]')
+		expect(getTodayCompletedSince()).toBe(expected)
+		expect(getTodayCompletedSince()).toMatch(/^\d{8}T\d{6}Z$/)
+		expect(getTodayCompletedSince()).toBe('20190101T000000Z')
 	})
 })

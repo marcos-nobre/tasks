@@ -55,3 +55,25 @@ export function getCompletedSince(months) {
 	}
 	return moment.utc().subtract(normalized, 'months').format('YYYYMMDDTHHmmss[Z]')
 }
+
+/**
+ * Returns whether today's completed tasks have to be loaded on start so the
+ * daily energy totals stay correct, even when completed tasks are not loaded
+ * automatically.
+ *
+ * @param {boolean} energyEnabled Whether the energy feature is enabled
+ * @param {boolean} loadCompletedOnStart Whether completed tasks are loaded automatically
+ * @return {boolean} Whether today's completed tasks have to be fetched
+ */
+export function shouldLoadTodayCompletedTasks(energyEnabled, loadCompletedOnStart) {
+	return !!energyEnabled && !loadCompletedOnStart
+}
+
+/**
+ * Returns the CalDAV UTC start filter for today's completed tasks.
+ *
+ * @return {string} Basic UTC date-time (YYYYMMDDTHHmmssZ)
+ */
+export function getTodayCompletedSince() {
+	return moment.utc().startOf('day').format('YYYYMMDDTHHmmss[Z]')
+}
