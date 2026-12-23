@@ -239,6 +239,9 @@ describe('store/tasks - createTask keywords', () => {
 
 const createFakeTask = (overrides = {}) => ({
 	key: overrides.key || 'task',
+	uid: overrides.uid ?? overrides.key ?? 'task',
+	related: null,
+	subTasks: {},
 	summary: overrides.summary || 'Task',
 	closed: false,
 	completed: false,
@@ -299,6 +302,413 @@ describe('store/tasks - energy getters', () => {
 		const energyPlannedTodayTasks = tasksModule.getters.energyPlannedTodayTasks({}, getters)
 		expect(energyTodayTasks).toHaveLength(1)
 		expect(energyPlannedTodayTasks).toHaveLength(0)
+	})
+
+	it('counts a completed task tree once, using the parent rating when present', () => {
+		const child1 = createFakeTask({
+			key: 'child1',
+			related: 'parent',
+			completed: true,
+			closed: true,
+			completedDateMoment: moment(today),
+			energy: 2,
+		})
+		const child2 = createFakeTask({
+			key: 'child2',
+			related: 'parent',
+			completed: true,
+			closed: true,
+			completedDateMoment: moment(today),
+			energy: 3,
+		})
+		const parent = createFakeTask({
+			key: 'parent',
+			completed: true,
+			closed: true,
+			completedDateMoment: moment(today),
+			energy: 4,
+			subTasks: { child1, child2 },
+		})
+		const tasks = [parent, child1, child2]
+		const getters = { getAllTasks: tasks }
+		const energyTodayTasks = tasksModule.getters.energyTodayTasks({}, getters)
+		expect(energyTodayTasks.map(task => task.key)).toEqual(['parent'])
+		expect(tasksModule.getters.energyToday({}, { energyTodayTasks })).toBe(4)
+	})
+
+	it('sums subtasks into an unrated completed parent', () => {
+		const child1 = createFakeTask({
+			key: 'child1',
+			related: 'parent',
+			completed: true,
+			closed: true,
+			completedDateMoment: moment(today),
+			energy: 2,
+		})
+		const child2 = createFakeTask({
+			key: 'child2',
+			related: 'parent',
+			completed: true,
+			closed: true,
+			completedDateMoment: moment(today),
+			energy: 3,
+		})
+		const parent = createFakeTask({
+			key: 'parent',
+			completed: true,
+			closed: true,
+			completedDateMoment: moment(today),
+			energy: 0,
+			subTasks: { child1, child2 },
+		})
+		const tasks = [parent, child1, child2]
+		const getters = { getAllTasks: tasks }
+		const energyTodayTasks = tasksModule.getters.energyTodayTasks({}, getters)
+		expect(energyTodayTasks.map(task => task.key)).toEqual(['parent'])
+		expect(tasksModule.getters.energyToday({}, { energyTodayTasks })).toBe(5)
+	})
+
+	it('counts a completed child alone when the parent is not in the bucket', () => {
+		const child = createFakeTask({
+			key: 'child',
+			related: 'parent',
+			completed: true,
+			closed: true,
+			completedDateMoment: moment(today),
+			energy: 2,
+		})
+		const parent = createFakeTask({
+			key: 'parent',
+			closed: false,
+			energy: 0,
+			subTasks: { child },
+		})
+		const tasks = [parent, child]
+		const getters = { getAllTasks: tasks }
+		const energyTodayTasks = tasksModule.getters.energyTodayTasks({}, getters)
+		expect(energyTodayTasks.map(task => task.key)).toEqual(['child'])
+		expect(tasksModule.getters.energyToday({}, { energyTodayTasks })).toBe(2)
+	})
+
+	it('does not double count parent and children scheduled for today', () => {
+		const child1 = createFakeTask({
+			key: 'child1',
+			related: 'parent',
+			dueMoment: moment(today),
+			energy: 1.5,
+		})
+		const child2 = createFakeTask({
+			key: 'child2',
+			related: 'parent',
+			dueMoment: moment(today),
+			energy: 2.5,
+		})
+		const parent = createFakeTask({
+			key: 'parent',
+			dueMoment: moment(today),
+			energy: 0,
+			subTasks: { child1, child2 },
+		})
+		const tasks = [parent, child1, child2]
+		const getters = { getAllTasks: tasks }
+		const energyPlannedTodayTasks = tasksModule.getters.energyPlannedTodayTasks({}, getters)
+		expect(energyPlannedTodayTasks.map(task => task.key)).toEqual(['parent'])
+		expect(tasksModule.getters.energyPlannedToday({}, { energyPlannedTodayTasks })).toBe(4)
+	})
+
+	it('does not plan subtasks already completed today again through the parent', () => {
+		const childDone = createFakeTask({
+			key: 'childDone',
+			related: 'parent',
+			completed: true,
+			closed: true,
+			completedDateMoment: moment(today),
+			energy: 3,
+		})
+		const childOpen = createFakeTask({
+			key: 'childOpen',
+			related: 'parent',
+			dueMoment: moment(today),
+			energy: 2,
+		})
+		const parent = createFakeTask({
+			key: 'parent',
+			dueMoment: moment(today),
+			energy: 0,
+			subTasks: { childDone, childOpen },
+		})
+		const tasks = [parent, childDone, childOpen]
+		const getters = { getAllTasks: tasks }
+		const energyTodayTasks = tasksModule.getters.energyTodayTasks({}, getters)
+		const energyPlannedTodayTasks = tasksModule.getters.energyPlannedTodayTasks({}, getters)
+		expect(energyTodayTasks.map(task => task.key)).toEqual(['childDone'])
+		expect(tasksModule.getters.energyToday({}, { energyTodayTasks })).toBe(3)
+		expect(energyPlannedTodayTasks.map(task => task.key)).toEqual(['parent'])
+		expect(tasksModule.getters.energyPlannedToday({}, { energyPlannedTodayTasks })).toBe(2)
+		const days = tasksModule.getters.energyPlannedByDay({}, getters)
+		expect(days[0].tasks.map(task => task.key)).toEqual(['parent'])
+		expect(days[0].energy).toBe(2)
+	})
+
+	it('groups planned energy by day for the next seven days', () => {
+		const tasks = [
+			createFakeTask({ key: 'today', dueMoment: moment(today), energy: 1.5 }),
+			createFakeTask({ key: 'overdue', startMoment: moment(today).subtract(2, 'days'), energy: 4 }),
+			createFakeTask({ key: 'tomorrow', dueMoment: moment(today).add(1, 'day'), energy: 3 }),
+			createFakeTask({ key: 'later', startMoment: moment(today).add(3, 'days'), energy: 2 }),
+			createFakeTask({ key: 'nextweek', dueMoment: moment(today).add(7, 'day'), energy: 5 }),
+			createFakeTask({ key: 'nodate', energy: 2 }),
+			createFakeTask({ key: 'unrated', dueMoment: moment(today), energy: 0 }),
+			createFakeTask({ key: 'closed', closed: true, dueMoment: moment(today), energy: 6 }),
+		]
+		const getters = { getAllTasks: tasks }
+		const days = tasksModule.getters.energyPlannedByDay({}, getters)
+
+		expect(days).toHaveLength(7)
+		expect(days[0].date.format('YYYY-MM-DD')).toBe('2019-01-01')
+		expect(days[0].tasks.map(task => task.key)).toEqual(['today', 'overdue'])
+		expect(days[0].energy).toBe(5.5)
+		expect(days[0].overdue).toBe(true)
+		expect(days[1].date.format('YYYY-MM-DD')).toBe('2019-01-02')
+		expect(days[1].tasks.map(task => task.key)).toEqual(['tomorrow'])
+		expect(days[1].energy).toBe(3)
+		expect(days[1].overdue).toBe(false)
+		expect(days[3].tasks.map(task => task.key)).toEqual(['later'])
+		expect(days[3].energy).toBe(2)
+		expect(days[6].tasks).toEqual([])
+		expect(days[6].energy).toBe(0)
+		expect(days.reduce((sum, day) => sum + day.energy, 0)).toBe(10.5)
+	})
+
+	it('does not flag overdue on today when only today tasks exist', () => {
+		const tasks = [createFakeTask({ key: 'today', dueMoment: moment(today), energy: 2 })]
+		const getters = { getAllTasks: tasks }
+		const days = tasksModule.getters.energyPlannedByDay({}, getters)
+		expect(days[0].overdue).toBe(false)
+	})
+
+	it('applies the task tree rule per day bucket', () => {
+		const child1 = createFakeTask({
+			key: 'child1',
+			related: 'parent',
+			dueMoment: moment(today),
+			energy: 1.5,
+		})
+		const child2 = createFakeTask({
+			key: 'child2',
+			related: 'parent',
+			dueMoment: moment(today),
+			energy: 2.5,
+		})
+		const parent = createFakeTask({
+			key: 'parent',
+			dueMoment: moment(today),
+			energy: 0,
+			subTasks: { child1, child2 },
+		})
+		const tasks = [parent, child1, child2]
+		const getters = { getAllTasks: tasks }
+		const days = tasksModule.getters.energyPlannedByDay({}, getters)
+		expect(days[0].tasks.map(task => task.key)).toEqual(['parent'])
+		expect(days[0].energy).toBe(4)
+	})
+
+	it('does not count a subtask completed on another day in today\'s consumption', () => {
+		const mondayChild = createFakeTask({
+			key: 'mondayChild',
+			related: 'parent',
+			completed: true,
+			closed: true,
+			completedDateMoment: moment(today).subtract(1, 'day'),
+			energy: 3,
+		})
+		const parent = createFakeTask({
+			key: 'parent',
+			completed: true,
+			closed: true,
+			completedDateMoment: moment(today),
+			energy: 0,
+			subTasks: { mondayChild },
+		})
+		const getters = { getAllTasks: [parent, mondayChild] }
+		const energyTodayTasks = tasksModule.getters.energyTodayTasks({}, getters)
+		expect(energyTodayTasks).toEqual([])
+		expect(tasksModule.getters.energyToday({}, { energyTodayTasks })).toBe(0)
+	})
+})
+
+describe('store/tasks - derived energy history', () => {
+	const completedOn = (date, overrides = {}) => createFakeTask({
+		completed: true,
+		closed: true,
+		completedDateMoment: moment(date),
+		...overrides,
+	})
+
+	it('derives the history from completed tasks using the same tree rules', () => {
+		const mondayChild = completedOn('2018-12-31T10:00:00', {
+			key: 'mondayChild',
+			uid: 'mondayChild',
+			related: 'parent',
+			energy: 3,
+		})
+		const tuesdayChild = completedOn('2019-01-01T10:00:00', {
+			key: 'tuesdayChild',
+			uid: 'tuesdayChild',
+			related: 'parent',
+			energy: 2,
+		})
+		const parent = completedOn('2019-01-01T11:00:00', {
+			key: 'parent',
+			uid: 'parent',
+			energy: 0,
+			subTasks: { mondayChild, tuesdayChild },
+		})
+		const wednesday = completedOn('2019-01-02T10:00:00', {
+			key: 'wednesday',
+			uid: 'wednesday',
+			energy: 4,
+		})
+		const getAllTasks = [parent, mondayChild, tuesdayChild, wednesday]
+
+		const history = tasksModule.getters.energyHistory({}, {
+			getAllTasks,
+			energyHistoryStatus: 'ready',
+		})
+
+		expect(history).toEqual([
+			{ date: '2018-12-31', consumed: 3, completedCount: 1 },
+			{ date: '2019-01-01', consumed: 2, completedCount: 1 },
+			{ date: '2019-01-02', consumed: 4, completedCount: 1 },
+		])
+	})
+
+	it('keeps the history empty until the completed tasks finished loading', () => {
+		const task = completedOn('2019-01-01T10:00:00', { key: 'done', energy: 4 })
+		for (const energyHistoryStatus of ['idle', 'loading', 'error']) {
+			expect(tasksModule.getters.energyHistory({}, {
+				getAllTasks: [task],
+				energyHistoryStatus,
+			})).toEqual([])
+		}
+	})
+
+	it('limits the history to the configured completed tasks period', () => {
+		const oldTask = completedOn('2018-11-20T10:00:00', { key: 'old', uid: 'old', energy: 5 })
+		const recentTask = completedOn('2018-12-31T10:00:00', { key: 'recent', uid: 'recent', energy: 2 })
+		const getters = {
+			getAllTasks: [oldTask, recentTask],
+			energyHistoryStatus: 'ready',
+		}
+
+		expect(tasksModule.getters.energyHistory({}, getters, {}, { completedMonths: 1 })).toEqual([
+			{ date: '2018-12-31', consumed: 2, completedCount: 1 },
+		])
+		expect(tasksModule.getters.energyHistory({}, getters, {}, { completedMonths: 0 })).toHaveLength(2)
+	})
+
+	it('stores the energy history loading status', () => {
+		const state = { energyHistoryStatus: 'idle' }
+		mutations.setEnergyHistoryStatus(state, 'error')
+		expect(state.energyHistoryStatus).toBe('error')
+		expect(tasksModule.getters.energyHistoryStatus({})).toBe('idle')
+	})
+})
+
+describe('store/tasks - energy remaining and fitting tasks', () => {
+	const today = moment()
+	const rootStateFor = (dailyEnergy = 15) => ({
+		settings: { settings: { dailyEnergy } },
+	})
+
+	it('computes the remaining energy for today and clamps it at zero', () => {
+		const getters = { energyToday: 5, energyPlannedToday: 4 }
+		expect(tasksModule.getters.energyRemainingToday({}, getters, rootStateFor(15), { dailyEnergy: 15 })).toBe(6)
+		expect(tasksModule.getters.energyRemainingToday({}, { energyToday: 12, energyPlannedToday: 8 }, rootStateFor(15), { dailyEnergy: 15 })).toBe(0)
+		expect(tasksModule.getters.energyRemainingToday({}, getters, {}, {})).toBe(6)
+	})
+
+	it('lists open tasks that fit in the remaining energy, ordered by day then energy', () => {
+		const tasks = [
+			createFakeTask({ key: 'tomorrow', dueMoment: moment(today).add(1, 'day'), energy: 2 }),
+			createFakeTask({ key: 'later-high', dueMoment: moment(today).add(3, 'day'), energy: 4 }),
+			createFakeTask({ key: 'later-low', dueMoment: moment(today).add(3, 'day'), energy: 1.5 }),
+			createFakeTask({ key: 'today', dueMoment: moment(today), energy: 1 }),
+			createFakeTask({ key: 'overdue', startMoment: moment(today).subtract(1, 'day'), energy: 1 }),
+			createFakeTask({ key: 'too-big', dueMoment: moment(today).add(2, 'day'), energy: 7 }),
+			createFakeTask({ key: 'unrated', dueMoment: moment(today).add(2, 'day'), energy: 0 }),
+			createFakeTask({ key: 'closed', closed: true, dueMoment: moment(today).add(2, 'day'), energy: 1 }),
+		]
+		const getters = {
+			getAllTasks: tasks,
+			energyToday: 5,
+			energyPlannedToday: 4,
+			energyPlannedTodayTasks: [tasks[3], tasks[4]],
+		}
+		const fitting = tasksModule.getters.energyFittingTasks({}, getters, rootStateFor(15), { dailyEnergy: 15 })
+		expect(fitting.map(task => task.key)).toEqual(['tomorrow', 'later-high', 'later-low'])
+	})
+
+	it('limits the fitting list to five tasks and honors the custom limit', () => {
+		const tasks = Array.from({ length: 7 }, (_, index) => createFakeTask({
+			key: `task-${index}`,
+			dueMoment: moment(today).add(1, 'day'),
+			energy: index + 1,
+		}))
+		const getters = {
+			getAllTasks: tasks,
+			energyToday: 0,
+			energyPlannedToday: 0,
+			energyPlannedTodayTasks: [],
+		}
+		const fitting = tasksModule.getters.energyFittingTasks({}, getters, rootStateFor(4), { dailyEnergy: 4 })
+		expect(fitting.map(task => task.key)).toEqual(['task-3', 'task-2', 'task-1', 'task-0'])
+		const limited = tasksModule.getters.energyFittingTasks({}, { ...getters, energyPlannedToday: 0 }, rootStateFor(15), { dailyEnergy: 15 })
+		expect(limited).toHaveLength(5)
+		expect(limited.map(task => task.key)).toEqual(['task-6', 'task-5', 'task-4', 'task-3', 'task-2'])
+	})
+
+	it('sizes a fitting task tree by its open energy only', () => {
+		const childDone = createFakeTask({
+			key: 'childDone',
+			related: 'parent',
+			completed: true,
+			closed: true,
+			completedDateMoment: moment(today),
+			energy: 3,
+		})
+		const childOpen = createFakeTask({
+			key: 'childOpen',
+			related: 'parent',
+			dueMoment: moment(today).add(1, 'day'),
+			energy: 2,
+		})
+		const parent = createFakeTask({
+			key: 'parent',
+			dueMoment: moment(today).add(1, 'day'),
+			energy: 0,
+			subTasks: { childDone, childOpen },
+		})
+		const tasks = [parent, childDone, childOpen]
+		const getters = {
+			getAllTasks: tasks,
+			energyToday: 0,
+			energyPlannedToday: 0,
+			energyPlannedTodayTasks: [],
+		}
+		const fitting = tasksModule.getters.energyFittingTasks({}, getters, rootStateFor(3), { dailyEnergy: 3 })
+		expect(fitting.map(task => task.key)).toEqual(['parent'])
+	})
+
+	it('returns no fitting tasks when nothing remains today', () => {
+		const tasks = [createFakeTask({ key: 'future', dueMoment: moment(today).add(1, 'day'), energy: 1 })]
+		const getters = {
+			getAllTasks: tasks,
+			energyToday: 10,
+			energyPlannedToday: 5,
+			energyPlannedTodayTasks: [],
+		}
+		expect(tasksModule.getters.energyFittingTasks({}, getters, rootStateFor(15), { dailyEnergy: 15 })).toEqual([])
 	})
 })
 
@@ -427,6 +837,12 @@ describe('store/tasks - checkEnergyLimit action', () => {
 		const context = createLimitContext({ task, today: 12.5, planned: 12.5 })
 		const events = await collectEvents(() => actions.checkEnergyLimit(context, task))
 		expect(events).toEqual([])
+	})
+
+	it('falls back to the default limit of 15 when dailyEnergy is missing', async () => {
+		const context = createLimitContext({ task, planned: 16, dailyEnergy: 0 })
+		const events = await collectEvents(() => actions.checkEnergyLimit(context, task))
+		expect(events).toEqual([{ total: 16, limit: 15 }])
 	})
 
 	it('does not emit when the task does not count for today', async () => {

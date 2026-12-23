@@ -55,6 +55,7 @@ export default {
 	computed: {
 		...mapGetters([
 			'loadCompletedOnStart',
+			'energyEnabled',
 		]),
 		loadedCompleted() {
 			return this.calendars.every(calendar => calendar.loadedCompleted)
@@ -88,9 +89,29 @@ export default {
 			'getTasksFromCalendar',
 		]),
 		loadCompletedTasks() {
-			this.calendars.forEach(
-				calendar => this.getTasksFromCalendar({ calendar, completed: true, related: null }),
+			return this.loadAllCompletedTasks()
+		},
+
+		/**
+		 * Loads all completed tasks and updates the energy history status
+		 * when the energy feature is enabled.
+		 *
+		 * @return {Promise}
+		 */
+		async loadAllCompletedTasks() {
+			const trackHistory = this.energyEnabled
+			if (trackHistory) {
+				this.$store.commit('setEnergyHistoryStatus', 'loading')
+			}
+			const results = await Promise.all(
+				this.calendars.map(
+					calendar => this.getTasksFromCalendar({ calendar, completed: true, related: null }),
+				),
 			)
+			if (trackHistory) {
+				const failed = !Array.isArray(results) || results.some(result => !Array.isArray(result))
+				this.$store.commit('setEnergyHistoryStatus', failed ? 'error' : 'ready')
+			}
 		},
 	},
 }

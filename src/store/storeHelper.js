@@ -594,6 +594,7 @@ function parseString(str) {
 export {
 	isTaskInList,
 	isTaskToday,
+	dayOfTask,
 	overdue,
 	isParentInList,
 	isTaskSelfOrDescendant,

@@ -20,7 +20,8 @@ import LoadCompletedButton from '../../../../src/components/LoadCompletedButton.
 import { store } from '../setupStore.js'
 
 import { shallowMount } from '@vue/test-utils'
-import { afterEach, describe, expect, it } from 'vitest'
+import { createStore } from 'vuex'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const mountButton = (calendars) => shallowMount(LoadCompletedButton, {
 	props: { calendars },
@@ -28,6 +29,28 @@ const mountButton = (calendars) => shallowMount(LoadCompletedButton, {
 		plugins: [store],
 	},
 })
+
+const createLoadStore = ({ energyEnabled = true, results = [] } = {}) => {
+	const queue = [...results]
+	const getTasksFromCalendar = vi.fn(async () => queue.shift())
+	const loadStore = createStore({
+		state: { energyEnabled, energyHistoryStatus: 'error' },
+		getters: {
+			energyEnabled: state => state.energyEnabled,
+			energyHistoryStatus: state => state.energyHistoryStatus,
+			loadCompletedOnStart: () => false,
+		},
+		mutations: {
+			setEnergyHistoryStatus(state, status) {
+				state.energyHistoryStatus = status
+			},
+		},
+		actions: {
+			getTasksFromCalendar,
+		},
+	})
+	return { loadStore, getTasksFromCalendar }
+}
 
 describe('LoadCompletedButton.vue', () => {
 	afterEach(() => {
@@ -53,5 +76,34 @@ describe('LoadCompletedButton.vue', () => {
 		const wrapper = mountButton([{ id: 'calendar-1', displayName: 'Calendar 1', loadedCompleted: true }])
 
 		expect(wrapper.vm.loadedCompleted).toBe(true)
+	})
+
+	it('marks the energy history ready after loading completed tasks', async () => {
+		const calendar = { id: 'calendar-1', displayName: 'Calendar 1', loadedCompleted: false }
+		const { loadStore, getTasksFromCalendar } = createLoadStore({ results: [[]] })
+		const wrapper = shallowMount(LoadCompletedButton, {
+			props: { calendars: [calendar] },
+			global: { plugins: [loadStore] },
+		})
+
+		await wrapper.vm.loadCompletedTasks()
+
+		expect(getTasksFromCalendar).toHaveBeenCalledTimes(1)
+		expect(loadStore.state.energyHistoryStatus).toBe('ready')
+		wrapper.unmount()
+	})
+
+	it('keeps the energy history in error when loading completed tasks fails', async () => {
+		const calendar = { id: 'calendar-1', displayName: 'Calendar 1', loadedCompleted: false }
+		const { loadStore } = createLoadStore({ results: [undefined] })
+		const wrapper = shallowMount(LoadCompletedButton, {
+			props: { calendars: [calendar] },
+			global: { plugins: [loadStore] },
+		})
+
+		await wrapper.vm.loadCompletedTasks()
+
+		expect(loadStore.state.energyHistoryStatus).toBe('error')
+		wrapper.unmount()
 	})
 })

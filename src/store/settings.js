@@ -110,7 +110,7 @@ const getters = {
 	 * @param {object} state The store data
 	 * @return {number} The daily energy budget
 	 */
-	dailyEnergy: (state) => Number(state.settings.dailyEnergy) || 25,
+	dailyEnergy: (state) => Number(state.settings.dailyEnergy) || 15,
 
 	/**
 	 * Returns whether completed tasks are loaded automatically on start

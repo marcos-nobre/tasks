@@ -18,9 +18,13 @@
 
 import {
 	ENERGY_REACHED_STORAGE_KEY,
+	clearEnergyNotifiedToday,
 	formatEnergy,
 	getEnergyNotifiedDate,
 	getEnergyTodayKey,
+	getHealthyBand,
+	getWeeklyTarget,
+	isInHealthyBand,
 	markEnergyNotifiedToday,
 } from '../../../../src/utils/energy.js'
 
@@ -43,6 +47,37 @@ describe('utils/energy - formatEnergy', () => {
 	})
 })
 
+describe('utils/energy - healthy band and weekly target', () => {
+	it('computes the 60-100% band for different limits', () => {
+		expect(getHealthyBand(10)).toEqual({ min: 6, max: 10 })
+		expect(getHealthyBand(15)).toEqual({ min: 9, max: 15 })
+		expect(getHealthyBand(20)).toEqual({ min: 12, max: 20 })
+		expect(getHealthyBand(25)).toEqual({ min: 15, max: 25 })
+	})
+
+	it('falls back to the default limit and clamps the minimum', () => {
+		expect(getHealthyBand(undefined)).toEqual({ min: 9, max: 15 })
+		expect(getHealthyBand(0)).toEqual({ min: 9, max: 15 })
+		expect(getHealthyBand(1)).toEqual({ min: 1, max: 1 })
+	})
+
+	it('checks whether a value lies within the healthy band', () => {
+		expect(isInHealthyBand(9, 15)).toBe(true)
+		expect(isInHealthyBand(15, 15)).toBe(true)
+		expect(isInHealthyBand(8.5, 15)).toBe(false)
+		expect(isInHealthyBand(15.5, 15)).toBe(false)
+		expect(isInHealthyBand('9', 15)).toBe(true)
+		expect(isInHealthyBand(NaN, 15)).toBe(false)
+	})
+
+	it('computes the weekly target as 80% over five days', () => {
+		expect(getWeeklyTarget(10)).toBe(40)
+		expect(getWeeklyTarget(15)).toBe(60)
+		expect(getWeeklyTarget(20)).toBe(80)
+		expect(getWeeklyTarget(25)).toBe(100)
+	})
+})
+
 describe('utils/energy - once per day notification date', () => {
 	beforeEach(() => {
 		localStorage.clear()
@@ -55,5 +90,9 @@ describe('utils/energy - once per day notification date', () => {
 		markEnergyNotifiedToday()
 		expect(getEnergyNotifiedDate()).toBe('2019-01-01')
 		expect(localStorage.getItem(ENERGY_REACHED_STORAGE_KEY)).toBe('2019-01-01')
+
+		clearEnergyNotifiedToday()
+		expect(getEnergyNotifiedDate()).toBe(null)
+		expect(localStorage.getItem(ENERGY_REACHED_STORAGE_KEY)).toBe(null)
 	})
 })

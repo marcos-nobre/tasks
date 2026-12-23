@@ -37,6 +37,7 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 
 <script>
 import {
+	clearEnergyNotifiedToday,
 	formatEnergy,
 	getEnergyNotifiedDate,
 	getEnergyTodayKey,
@@ -130,10 +131,11 @@ export default {
 		},
 
 		checkReached() {
-			if (!this.energyEnabled || this.open) {
+			if (this.energyToday < this.dailyEnergy) {
+				clearEnergyNotifiedToday()
 				return
 			}
-			if (this.energyToday < this.dailyEnergy) {
+			if (!this.energyEnabled || this.open) {
 				return
 			}
 			if (getEnergyNotifiedDate() === getEnergyTodayKey()) {

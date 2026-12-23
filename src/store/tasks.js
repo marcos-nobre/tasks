@@ -23,7 +23,7 @@
 
 import { Calendar } from './calendars.js'
 import { findVTODObyUid } from './cdav-requests.js'
-import { isParentInList, isTaskSelfOrDescendant, isTaskToday, momentToICALTime, parseString } from './storeHelper.js'
+import { dayOfTask, isParentInList, isTaskSelfOrDescendant, isTaskToday, momentToICALTime, parseString } from './storeHelper.js'
 import { applyRecurrenceRuleToTask, getDefaultRecurrenceRuleObject } from '../models/recurrenceRule.js'
 import SyncStatus from '../models/syncStatus.js'
 import Task from '../models/task.js'
@@ -35,6 +35,8 @@ import moment from '@nextcloud/moment'
 
 import ICAL from 'ical.js'
 import { randomUUID } from '../utils/crypto.js'
+import { buildEnergyHistory, buildTaskUidIndex, getCompletedEnergyForDate, hasAncestorInBucket } from '../utils/energyConsumption.js'
+import { getEffectiveEnergyForDay, getOpenEffectiveEnergy } from '../utils/energyTree.js'
 import { playTaskCompletionSound, playTaskDeletionSound } from '../utils/soundEffects.js'
 import { computeSubtaskCompletion, MAX_SUBTASK_COMPLETE } from '../utils/subtaskCompletion.js'
 import { parseTaskKeywords } from '../utils/taskKeywords.js'
@@ -42,6 +44,25 @@ import {
 	buildCompletedOccurrenceTask,
 	getNextOccurrence,
 } from '../utils/recurrenceOccurrence.js'
+
+/**
+ * Returns the configured daily energy limit with a safe fallback.
+ *
+ * @param {object} rootState The root state
+ * @param {object} rootGetters The root getters
+ * @return {number} The daily energy limit
+ */
+function getDailyEnergyLimit(rootState, rootGetters) {
+	const fromGetters = Number(rootGetters?.dailyEnergy)
+	if (Number.isFinite(fromGetters) && fromGetters > 0) {
+		return fromGetters
+	}
+	const fromState = Number(rootState?.settings?.settings?.dailyEnergy)
+	if (Number.isFinite(fromState) && fromState > 0) {
+		return fromState
+	}
+	return 15
+}
 
 /**
  * Checks whether a task already has the given completion percentage and a
@@ -71,6 +92,7 @@ const state = {
 	showAllSubtasks: true,
 	deletedTasks: {},
 	deleteInterval: null,
+	energyHistoryStatus: 'idle',
 }
 
 const getters = {
@@ -340,20 +362,16 @@ const getters = {
 	},
 
 	/**
-	 * Returns all tasks completed today with an energy rating
+	 * Returns all tasks completed today with an energy rating.
+	 * Each task tree is counted once, on its highest task completed today.
 	 *
 	 * @param {object} state The store data
 	 * @param {object} getters The store getters
 	 * @return {Array<Task>} The tasks completed today
 	 */
 	energyTodayTasks: (state, getters) => {
-		const today = moment()
-		return getters.getAllTasks.filter(task => {
-			return task.completed
-				&& task.completedDateMoment.isValid()
-				&& task.completedDateMoment.isSame(today, 'day')
-				&& task.energy > 0
-		})
+		const tasks = getters.getAllTasks || []
+		return getCompletedEnergyForDate(tasks, moment()).tasks
 	},
 
 	/**
@@ -364,21 +382,63 @@ const getters = {
 	 * @return {number} The energy consumed today
 	 */
 	energyToday: (state, getters) => {
-		return getters.energyTodayTasks.reduce((sum, task) => sum + task.energy, 0)
+		const today = moment()
+		return getters.energyTodayTasks.reduce((sum, task) => sum + getEffectiveEnergyForDay(task, today), 0)
 	},
 
 	/**
-	 * Returns all open tasks scheduled for today (today or overdue) with an energy rating
+	 * Returns the loading state of the energy history.
+	 *
+	 * @param {object} state The store data
+	 * @return {string} One of idle, loading, ready or error
+	 */
+	energyHistoryStatus: (state) => state.energyHistoryStatus || 'idle',
+
+	/**
+	 * Returns the daily energy history derived from the completed tasks
+	 * in memory. It is only published after the completed tasks finished
+	 * loading, so a pending or failed query never looks like zero days.
+	 *
+	 * @param {object} state The store data
+	 * @param {object} getters The store getters
+	 * @param {object} rootState The root store state
+	 * @param {object} rootGetters The root store getters
+	 * @return {Array<{date: string, consumed: number, completedCount: number}>} The energy history
+	 */
+	energyHistory: (state, getters, rootState, rootGetters) => {
+		if (getters.energyHistoryStatus !== 'ready') {
+			return []
+		}
+		const months = Number(rootGetters?.completedMonths)
+		const oldestDate = Number.isFinite(months) && months > 0
+			? moment().subtract(months, 'months').format('YYYY-MM-DD')
+			: null
+		return buildEnergyHistory(getters.getAllTasks || [], { oldestDate })
+	},
+
+	/**
+	 * Returns all open tasks scheduled for today (today or overdue) with an energy rating.
+	 * Each task tree is counted once, on its highest task scheduled for today.
 	 *
 	 * @param {object} state The store data
 	 * @param {object} getters The store getters
 	 * @return {Array<Task>} The tasks scheduled for today
 	 */
 	energyPlannedTodayTasks: (state, getters) => {
-		return getters.getAllTasks.filter(task => {
-			return !task.closed
-				&& isTaskToday(task)
-				&& task.energy > 0
+		const tasks = getters.getAllTasks || []
+		const taskIndex = buildTaskUidIndex(tasks)
+		const effectiveEnergyCache = new Map()
+		const effectiveEnergy = task => {
+			if (!effectiveEnergyCache.has(task)) {
+				effectiveEnergyCache.set(task, getOpenEffectiveEnergy(task))
+			}
+			return effectiveEnergyCache.get(task)
+		}
+		const qualifies = task => !task.closed
+			&& isTaskToday(task)
+			&& effectiveEnergy(task) > 0
+		return tasks.filter(task => {
+			return qualifies(task) && !hasAncestorInBucket(task, qualifies, taskIndex)
 		})
 	},
 
@@ -390,11 +450,148 @@ const getters = {
 	 * @return {number} The energy planned for today
 	 */
 	energyPlannedToday: (state, getters) => {
-		return getters.energyPlannedTodayTasks.reduce((sum, task) => sum + task.energy, 0)
+		return getters.energyPlannedTodayTasks.reduce((sum, task) => sum + getOpenEffectiveEnergy(task), 0)
+	},
+
+	/**
+	 * Returns the energy still available today (daily limit minus consumed
+	 * and planned energy, never negative).
+	 *
+	 * @param {object} state The store data
+	 * @param {object} getters The store getters
+	 * @param {object} rootState The root state
+	 * @param {object} rootGetters The root getters
+	 * @return {number} The remaining energy for today
+	 */
+	energyRemainingToday: (state, getters, rootState, rootGetters) => {
+		const limit = getDailyEnergyLimit(rootState, rootGetters)
+		return Math.max(0, limit - (getters.energyToday || 0) - (getters.energyPlannedToday || 0))
+	},
+
+	/**
+	 * Returns open tasks that fit in the remaining energy for today.
+	 * Tasks already scheduled for today/overdue, closed or without an
+	 * effective energy rating are excluded. Ordered by day (nearest first)
+	 * and energy (highest first), limited to 5 tasks.
+	 *
+	 * @param {object} state The store data
+	 * @param {object} getters The store getters
+	 * @param {object} rootState The root state
+	 * @param {object} rootGetters The root getters
+	 * @return {Array<Task>} The tasks that fit in today's remaining energy
+	 */
+	energyFittingTasks: (state, getters, rootState, rootGetters) => {
+		const limit = getDailyEnergyLimit(rootState, rootGetters)
+		const remaining = Math.max(0, limit - (getters.energyToday || 0) - (getters.energyPlannedToday || 0))
+		if (remaining <= 0) {
+			return []
+		}
+		const tasks = getters.getAllTasks || []
+		const plannedTodayTasks = getters.energyPlannedTodayTasks || []
+		const plannedTodaySet = new Set(plannedTodayTasks)
+		const taskIndex = buildTaskUidIndex(tasks)
+		const effectiveEnergyCache = new Map()
+		const effectiveEnergy = task => {
+			if (!effectiveEnergyCache.has(task)) {
+				effectiveEnergyCache.set(task, getOpenEffectiveEnergy(task))
+			}
+			return effectiveEnergyCache.get(task)
+		}
+		const qualifies = task => !task.closed
+			&& !plannedTodaySet.has(task)
+			&& !isTaskToday(task)
+			&& effectiveEnergy(task) > 0
+			&& effectiveEnergy(task) <= remaining
+		const candidates = tasks.filter(task => {
+			return qualifies(task)
+				&& !hasAncestorInBucket(task, ancestor => plannedTodaySet.has(ancestor) || qualifies(ancestor), taskIndex)
+		})
+		return candidates.sort((a, b) => {
+			const dayA = dayOfTask(a)
+			const dayB = dayOfTask(b)
+			const validDayA = Number.isFinite(dayA) ? dayA : Infinity
+			const validDayB = Number.isFinite(dayB) ? dayB : Infinity
+			if (validDayA !== validDayB) {
+				return validDayA - validDayB
+			}
+			return effectiveEnergy(b) - effectiveEnergy(a)
+		}).slice(0, 5)
+	},
+
+	/**
+	 * Returns the planned energy for the next seven days (today to +6).
+	 * Overdue tasks are grouped into today's bucket with overdue: true.
+	 * Each task tree is counted once per bucket.
+	 *
+	 * @param {object} state The store data
+	 * @param {object} getters The store getters
+	 * @return {Array<{date: object, tasks: Array<Task>, energy: number, overdue: boolean}>} The planned energy by day
+	 */
+	energyPlannedByDay: (state, getters) => {
+		const today = moment().startOf('day')
+		const days = Array.from({ length: 7 }, (_, index) => ({
+			date: today.clone().add(index, 'days'),
+			tasks: [],
+			energy: 0,
+			overdue: false,
+		}))
+		const tasks = getters.getAllTasks || []
+		const taskIndex = buildTaskUidIndex(tasks)
+		const effectiveEnergyCache = new Map()
+		const effectiveEnergy = task => {
+			if (!effectiveEnergyCache.has(task)) {
+				effectiveEnergyCache.set(task, getOpenEffectiveEnergy(task))
+			}
+			return effectiveEnergyCache.get(task)
+		}
+		const bucketByTask = new Map()
+		const diffByTask = new Map()
+		const candidatesByBucket = days.map(() => new Set())
+		const candidates = []
+		for (const task of tasks) {
+			if (task.closed || effectiveEnergy(task) <= 0) {
+				continue
+			}
+			const diff = dayOfTask(task)
+			if (!Number.isFinite(diff)) {
+				continue
+			}
+			const bucketIndex = diff < 0 ? 0 : diff
+			if (bucketIndex < 0 || bucketIndex > 6) {
+				continue
+			}
+			bucketByTask.set(task, bucketIndex)
+			diffByTask.set(task, diff)
+			candidatesByBucket[bucketIndex].add(task)
+			candidates.push(task)
+		}
+		for (const task of candidates) {
+			const bucketIndex = bucketByTask.get(task)
+			const bucketCandidates = candidatesByBucket[bucketIndex]
+			if (hasAncestorInBucket(task, parent => bucketCandidates.has(parent), taskIndex)) {
+				continue
+			}
+			days[bucketIndex].tasks.push(task)
+			days[bucketIndex].energy += effectiveEnergy(task)
+			if (bucketIndex === 0 && diffByTask.get(task) < 0) {
+				days[bucketIndex].overdue = true
+			}
+		}
+		return days
 	},
 }
 
 const mutations = {
+
+	/**
+	 * Sets the loading state of the energy history.
+	 *
+	 * @param {object} state The store data
+	 * @param {string} status One of idle, loading, ready or error
+	 */
+	setEnergyHistoryStatus(state, status) {
+		state.energyHistoryStatus = status
+	},
 
 	/**
 	 * Stores tasks into state
@@ -1809,7 +2006,7 @@ const actions = {
 			return
 		}
 		const total = (context.getters?.energyToday || 0) + (context.getters?.energyPlannedToday || 0)
-		const limit = Number(settings.dailyEnergy) || 25
+		const limit = Number(settings.dailyEnergy) || 15
 		if (total > limit) {
 			emit('tasks:energy:limit-exceeded', { total, limit })
 		}

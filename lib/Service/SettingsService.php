@@ -85,9 +85,9 @@ class SettingsService {
 		$allDay = (bool)$this->config->getUserValue($this->userId, $this->appName, 'various_allDay', false);
 		$initialRoute = (string)$this->config->getUserValue($this->userId, $this->appName, 'various_initialRoute', '/collections/all');
 		$energyEnabled = $this->config->getUserValue($this->userId, $this->appName, 'various_energyEnabled', '0') === '1';
-		$dailyEnergy = (int)$this->config->getUserValue($this->userId, $this->appName, 'various_dailyEnergy', 25);
+		$dailyEnergy = (int)$this->config->getUserValue($this->userId, $this->appName, 'various_dailyEnergy', 15);
 		if ($dailyEnergy < 1) {
-			$dailyEnergy = 25;
+			$dailyEnergy = 15;
 		}
 		$loadCompletedOnStart = $this->config->getUserValue($this->userId, $this->appName, 'various_loadCompletedOnStart', '0') === '1';
 		$completedMonths = (int)$this->config->getUserValue($this->userId, $this->appName, 'various_completedMonths', 3);

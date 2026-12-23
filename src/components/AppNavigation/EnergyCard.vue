@@ -36,6 +36,12 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 		<div class="energy-card__forecast">
 			{{ t('tasks', 'Planned: {planned}/{limit}', { planned: formattedEnergyPlannedToday, limit: formattedDailyEnergy }) }}
 		</div>
+		<div class="energy-card__band">
+			{{ t('tasks', 'Healthy: {min}–{max}', healthyBandLabel) }}
+		</div>
+		<div v-if="weeklyAlert" class="energy-card__weekly-alert">
+			{{ weeklyAlertLabel }}
+		</div>
 		<EnergyModal v-if="modalOpen" @close="modalOpen = false" />
 	</li>
 </template>
@@ -43,8 +49,10 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 <script>
 import NcProgressBar from '../NcProgressBar.vue'
 import EnergyModal from './EnergyModal.vue'
-import { formatEnergy } from '../../utils/energy.js'
+import { formatEnergy, getHealthyBand } from '../../utils/energy.js'
+import { getRecentEnergyTotal, shouldShowWeeklyAlert } from '../../utils/energyHistory.js'
 
+import { subscribe, unsubscribe } from '@nextcloud/event-bus'
 import { translate as t } from '@nextcloud/l10n'
 import LightningBolt from 'vue-material-design-icons/LightningBoltOutline.vue'
 
@@ -60,12 +68,15 @@ export default {
 	data() {
 		return {
 			modalOpen: false,
+			weeklyAlert: null,
 		}
 	},
 	computed: {
 		...mapGetters([
 			'energyToday',
 			'energyPlannedToday',
+			'energyHistory',
+			'energyHistoryStatus',
 			'dailyEnergy',
 		]),
 		formattedEnergyToday() {
@@ -77,15 +88,65 @@ export default {
 		formattedDailyEnergy() {
 			return formatEnergy(this.dailyEnergy)
 		},
+		healthyBandLabel() {
+			const band = getHealthyBand(this.dailyEnergy)
+			return {
+				min: formatEnergy(band.min),
+				max: formatEnergy(band.max),
+			}
+		},
 		overLimit() {
 			return this.energyToday > this.dailyEnergy || this.energyPlannedToday > this.dailyEnergy
 		},
 		consumedPercentage() {
 			return Math.min(100, Math.round(this.energyToday / this.dailyEnergy * 100))
 		},
+		weeklyAlertLabel() {
+			if (!this.weeklyAlert) {
+				return ''
+			}
+			return t('tasks', 'High load: {total} points in 7 days', {
+				total: formatEnergy(this.weeklyAlert.total),
+			})
+		},
+	},
+	watch: {
+		dailyEnergy() {
+			this.refreshWeeklyAlert()
+		},
+		energyHistory() {
+			this.refreshWeeklyAlert()
+		},
+		energyHistoryStatus() {
+			this.refreshWeeklyAlert()
+		},
+	},
+	mounted() {
+		subscribe('tasks:energy:weekly-load', this.onWeeklyLoad)
+		this.refreshWeeklyAlert()
+	},
+	beforeUnmount() {
+		unsubscribe('tasks:energy:weekly-load', this.onWeeklyLoad)
 	},
 	methods: {
 		t,
+
+		onWeeklyLoad({ total, limit }) {
+			this.weeklyAlert = { total, limit }
+		},
+
+		refreshWeeklyAlert() {
+			if (this.energyHistoryStatus !== 'ready') {
+				this.weeklyAlert = null
+				return
+			}
+			const history = this.energyHistory
+			if (shouldShowWeeklyAlert(history, this.dailyEnergy)) {
+				this.weeklyAlert = { total: getRecentEnergyTotal(history, 7), limit: this.dailyEnergy }
+			} else {
+				this.weeklyAlert = null
+			}
+		},
 	},
 }
 </script>
@@ -133,9 +194,16 @@ export default {
 		margin: 4px 0;
 	}
 
-	&__forecast {
+	&__forecast,
+	&__band {
 		color: var(--color-text-lighter);
 		font-size: 0.9em;
+	}
+
+	&__weekly-alert {
+		color: var(--color-warning, var(--color-error));
+		font-size: 0.9em;
+		font-weight: bold;
 	}
 }
 </style>
