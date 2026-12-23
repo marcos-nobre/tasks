@@ -17,66 +17,18 @@
  */
 
 import {
-	ENERGY_HISTORY_STORAGE_KEY,
 	ENERGY_WEEKLY_ALERT_STORAGE_KEY,
-	MAX_HISTORY_DAYS,
-	getEnergyHistory,
 	getRecentEnergyTotal,
 	getWeekStart,
 	getWeeklyAlertKey,
 	hasWeeklyAlertBeenShown,
 	markWeeklyAlertShown,
-	recordEnergyDay,
 	shouldShowWeeklyAlert,
 	summarizeWeek,
 } from '../../../../src/utils/energyHistory.js'
 
 import moment from '@nextcloud/moment'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-
-describe('utils/energyHistory - storage', () => {
-	beforeEach(() => {
-		localStorage.clear()
-	})
-
-	afterEach(() => {
-		vi.restoreAllMocks()
-	})
-
-	it('records and replaces the snapshot of a day', () => {
-		recordEnergyDay({ date: '2019-01-01', consumed: 5, completedCount: 2 })
-		recordEnergyDay({ date: '2019-01-01', consumed: 8, completedCount: 3 })
-		expect(getEnergyHistory()).toEqual([
-			{ date: '2019-01-01', consumed: 8, completedCount: 3 },
-		])
-	})
-
-	it('filters the history by the requested number of days', () => {
-		recordEnergyDay({ date: '2018-12-26', consumed: 2, completedCount: 1 })
-		recordEnergyDay({ date: '2019-01-01', consumed: 4, completedCount: 2 })
-		expect(getEnergyHistory(7).map(entry => entry.date)).toEqual(['2018-12-26', '2019-01-01'])
-		expect(getEnergyHistory(3).map(entry => entry.date)).toEqual(['2019-01-01'])
-	})
-
-	it('keeps at most the last 56 days', () => {
-		for (let offset = 59; offset >= 0; offset--) {
-			const date = new Date(Date.UTC(2019, 0, 1) - offset * 86400000).toISOString().slice(0, 10)
-			recordEnergyDay({ date, consumed: 1, completedCount: 1 })
-		}
-		const history = getEnergyHistory()
-		expect(history).toHaveLength(MAX_HISTORY_DAYS)
-		expect(history[history.length - 1].date).toBe('2019-01-01')
-	})
-
-	it('ignores corrupt storage and storage errors', () => {
-		localStorage.setItem(ENERGY_HISTORY_STORAGE_KEY, 'not-json')
-		expect(getEnergyHistory()).toEqual([])
-		vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked') })
-		vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') })
-		expect(getEnergyHistory()).toEqual([])
-		expect(() => recordEnergyDay({ date: '2019-01-01', consumed: 3, completedCount: 1 })).not.toThrow()
-	})
-})
+import { describe, expect, it } from 'vitest'
 
 describe('utils/energyHistory - week boundaries', () => {
 	it('starts weeks on Sunday and ends them on Saturday', () => {

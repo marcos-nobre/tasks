@@ -50,7 +50,7 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 import NcProgressBar from '../NcProgressBar.vue'
 import EnergyModal from './EnergyModal.vue'
 import { formatEnergy, getHealthyBand } from '../../utils/energy.js'
-import { getEnergyHistory, getRecentEnergyTotal, shouldShowWeeklyAlert } from '../../utils/energyHistory.js'
+import { getRecentEnergyTotal, shouldShowWeeklyAlert } from '../../utils/energyHistory.js'
 
 import { subscribe, unsubscribe } from '@nextcloud/event-bus'
 import { translate as t } from '@nextcloud/l10n'
@@ -75,6 +75,8 @@ export default {
 		...mapGetters([
 			'energyToday',
 			'energyPlannedToday',
+			'energyHistory',
+			'energyHistoryStatus',
 			'dailyEnergy',
 		]),
 		formattedEnergyToday() {
@@ -112,6 +114,12 @@ export default {
 		dailyEnergy() {
 			this.refreshWeeklyAlert()
 		},
+		energyHistory() {
+			this.refreshWeeklyAlert()
+		},
+		energyHistoryStatus() {
+			this.refreshWeeklyAlert()
+		},
 	},
 	mounted() {
 		subscribe('tasks:energy:weekly-load', this.onWeeklyLoad)
@@ -128,7 +136,11 @@ export default {
 		},
 
 		refreshWeeklyAlert() {
-			const history = getEnergyHistory(14)
+			if (this.energyHistoryStatus !== 'ready') {
+				this.weeklyAlert = null
+				return
+			}
+			const history = this.energyHistory
 			if (shouldShowWeeklyAlert(history, this.dailyEnergy)) {
 				this.weeklyAlert = { total: getRecentEnergyTotal(history, 7), limit: this.dailyEnergy }
 			} else {

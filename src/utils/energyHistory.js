@@ -19,16 +19,13 @@
  */
 
 import {
-	getEnergyTodayKey,
 	getWeeklyTarget,
 	isInHealthyBand,
 } from './energy.js'
 
 import moment from '@nextcloud/moment'
 
-export const ENERGY_HISTORY_STORAGE_KEY = 'tasks:energy-history'
 export const ENERGY_WEEKLY_ALERT_STORAGE_KEY = 'tasks:energy-weekly-alert'
-export const MAX_HISTORY_DAYS = 56
 
 /**
  * Checks whether a date key has the YYYY-MM-DD format.
@@ -57,85 +54,6 @@ function normalizeEntry(entry) {
 		consumed: Number.isFinite(consumed) && consumed >= 0 ? consumed : 0,
 		completedCount: Number.isFinite(completedCount) && completedCount >= 0 ? Math.round(completedCount) : 0,
 	}
-}
-
-/**
- * Reads the raw history from localStorage, ignoring invalid content.
- *
- * @return {Array<{date: string, consumed: number, completedCount: number}>} The stored history
- */
-function readHistory() {
-	try {
-		const raw = localStorage.getItem(ENERGY_HISTORY_STORAGE_KEY)
-		if (!raw) {
-			return []
-		}
-		const parsed = JSON.parse(raw)
-		if (!Array.isArray(parsed)) {
-			return []
-		}
-		return parsed.map(normalizeEntry).filter(Boolean)
-	} catch {
-		return []
-	}
-}
-
-/**
- * Writes the history to localStorage.
- *
- * @param {Array<{date: string, consumed: number, completedCount: number}>} history The history to write
- */
-function writeHistory(history) {
-	try {
-		localStorage.setItem(ENERGY_HISTORY_STORAGE_KEY, JSON.stringify(history))
-	} catch {
-		// Ignore storage errors (private mode, storage disabled, ...)
-	}
-}
-
-/**
- * Records (or replaces) the snapshot for a day and keeps at most 56 days.
- *
- * @param {object} [data] The snapshot data
- * @param {string} [data.date] The local date key (YYYY-MM-DD), defaults to today
- * @param {number} [data.consumed] The consumed energy of the day
- * @param {number} [data.completedCount] The number of completed tasks of the day
- * @return {Array<{date: string, consumed: number, completedCount: number}>} The stored history
- */
-export function recordEnergyDay({ date = getEnergyTodayKey(), consumed = 0, completedCount = 0 } = {}) {
-	const normalized = normalizeEntry({ date, consumed, completedCount })
-	if (!normalized) {
-		return getEnergyHistory()
-	}
-	const today = moment().startOf('day')
-	const oldestKey = today.clone().subtract(MAX_HISTORY_DAYS - 1, 'days').format('YYYY-MM-DD')
-	const byDate = new Map()
-	for (const entry of readHistory()) {
-		if (entry.date >= oldestKey) {
-			byDate.set(entry.date, entry)
-		}
-	}
-	byDate.set(normalized.date, normalized)
-	const history = [...byDate.values()]
-		.filter(entry => entry.date >= oldestKey)
-		.sort((a, b) => a.date.localeCompare(b.date))
-		.slice(-MAX_HISTORY_DAYS)
-	writeHistory(history)
-	return history
-}
-
-/**
- * Returns the recorded history for the last N days (chronological).
- *
- * @param {number} [days] The number of days to include, defaults to the max history
- * @return {Array<{date: string, consumed: number, completedCount: number}>} The filtered history
- */
-export function getEnergyHistory(days = MAX_HISTORY_DAYS) {
-	const numericDays = Math.max(1, Math.floor(Number(days) || MAX_HISTORY_DAYS))
-	const oldestKey = moment().startOf('day').subtract(numericDays - 1, 'days').format('YYYY-MM-DD')
-	return readHistory()
-		.filter(entry => entry.date >= oldestKey)
-		.sort((a, b) => a.date.localeCompare(b.date))
 }
 
 /**
@@ -192,7 +110,7 @@ export function markWeeklyAlertShown() {
  * or when any three consecutive days with data reach at least 90% of the
  * limit. Missing days break a consecutive streak.
  *
- * @param {Array<{date: string, consumed: number, completedCount: number}>} history The recorded history
+ * @param {Array<{date: string, consumed: number, completedCount: number}>} history The energy history
  * @param {number} limit The daily energy limit
  * @return {boolean} Whether the weekly load alert should be shown
  */
@@ -232,7 +150,7 @@ export function shouldShowWeeklyAlert(history = [], limit = 15) {
  * Used by the weekly load alert, which looks at the last seven days no matter
  * which day of the calendar week it is.
  *
- * @param {Array<{date: string, consumed: number, completedCount: number}>} history The recorded history
+ * @param {Array<{date: string, consumed: number, completedCount: number}>} history The energy history
  * @param {number} [days] The number of days to include, defaults to 7
  * @return {number} The total consumed energy of the recent days
  */
@@ -261,7 +179,7 @@ export function getRecentEnergyTotal(history = [], days = 7) {
  * Days without recorded data are kept in the bars but are not counted as
  * tracked days for the healthy band message.
  *
- * @param {Array<{date: string, consumed: number, completedCount: number}>} history The recorded history
+ * @param {Array<{date: string, consumed: number, completedCount: number}>} history The energy history
  * @param {number} limit The daily energy limit
  * @return {object} The weekly summary
  */

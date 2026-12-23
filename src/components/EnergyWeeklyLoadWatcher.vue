@@ -17,7 +17,7 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 -->
 
 <template>
-	<span class="energy-history-recorder" hidden />
+	<span class="energy-weekly-load-watcher" hidden />
 </template>
 
 <script>
@@ -25,7 +25,6 @@ import {
 	getRecentEnergyTotal,
 	hasWeeklyAlertBeenShown,
 	markWeeklyAlertShown,
-	recordEnergyDay,
 	shouldShowWeeklyAlert,
 } from '../utils/energyHistory.js'
 
@@ -33,67 +32,47 @@ import { emit } from '@nextcloud/event-bus'
 
 import { mapGetters } from 'vuex'
 
-const RECORD_THROTTLE_MS = 5000
-
 export default {
-	name: 'EnergyHistoryRecorder',
-	data() {
-		return {
-			recordTimer: null,
-		}
-	},
+	name: 'EnergyWeeklyLoadWatcher',
 	computed: {
 		...mapGetters([
-			'energyToday',
-			'energyTodayTasks',
 			'energyEnabled',
+			'energyHistory',
+			'energyHistoryStatus',
 			'dailyEnergy',
 		]),
 	},
 	watch: {
-		energyToday() {
-			this.scheduleRecord()
-		},
 		energyEnabled() {
-			this.scheduleRecord()
+			this.checkWeeklyLoad()
+		},
+		energyHistory() {
+			this.checkWeeklyLoad()
+		},
+		energyHistoryStatus() {
+			this.checkWeeklyLoad()
+		},
+		dailyEnergy() {
+			this.checkWeeklyLoad()
 		},
 	},
 	mounted() {
-		this.scheduleRecord()
-	},
-	beforeUnmount() {
-		if (this.recordTimer) {
-			clearTimeout(this.recordTimer)
-			this.recordTimer = null
-		}
+		this.checkWeeklyLoad()
 	},
 	methods: {
-		scheduleRecord() {
-			if (!this.energyEnabled) {
+		checkWeeklyLoad() {
+			if (!this.energyEnabled || this.energyHistoryStatus !== 'ready') {
 				return
 			}
-			if (this.recordTimer) {
-				clearTimeout(this.recordTimer)
-			}
-			this.recordTimer = setTimeout(() => {
-				this.recordTimer = null
-				this.recordNow()
-			}, RECORD_THROTTLE_MS)
-		},
-
-		recordNow() {
-			if (!this.energyEnabled) {
+			if (hasWeeklyAlertBeenShown()) {
 				return
 			}
-			const history = recordEnergyDay({
-				consumed: Number(this.energyToday) || 0,
-				completedCount: (this.energyTodayTasks || []).length,
-			})
-			if (!hasWeeklyAlertBeenShown() && shouldShowWeeklyAlert(history, this.dailyEnergy)) {
-				markWeeklyAlertShown()
-				const total = getRecentEnergyTotal(history, 7)
-				emit('tasks:energy:weekly-load', { total, limit: this.dailyEnergy })
+			if (!shouldShowWeeklyAlert(this.energyHistory, this.dailyEnergy)) {
+				return
 			}
+			markWeeklyAlertShown()
+			const total = getRecentEnergyTotal(this.energyHistory, 7)
+			emit('tasks:energy:weekly-load', { total, limit: this.dailyEnergy })
 		},
 	},
 }

@@ -198,6 +198,16 @@ describe('Settings.vue', () => {
 		disabled.wrapper.unmount()
 	})
 
+	it('shows the completed tasks period when energy management is enabled even without auto-load', () => {
+		const energyOnly = mountSettings({ energyEnabled: true, loadCompletedOnStart: false })
+		expect(energyOnly.wrapper.find('#completedMonths').exists()).toBe(true)
+		energyOnly.wrapper.unmount()
+
+		const disabled = mountSettings({ energyEnabled: false, loadCompletedOnStart: false })
+		expect(disabled.wrapper.find('#completedMonths').exists()).toBe(false)
+		disabled.wrapper.unmount()
+	})
+
 	it('saves the daily energy budget on submit', async () => {
 		const { wrapper, setSetting } = mountSettings({ energyEnabled: true, dailyEnergy: 25 })
 		expect(wrapper.find('.settings-page__energy-save').text()).toBe('Save')

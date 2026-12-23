@@ -49,14 +49,45 @@ export function getOpenEffectiveEnergy(task, seen = new Set()) {
 }
 
 /**
+ * Returns the energy consumed by a task tree on a given local day.
+ *
+ * Like getEffectiveEnergy, but only subtasks completed on that same day are
+ * summed into an unrated parent task. This keeps a subtask completed on an
+ * earlier day from being counted again when the parent is completed later.
+ *
+ * @param {object} task The task
+ * @param {moment.Moment} day The local day
+ * @param {Set<string>} [seen] Already visited task identities
+ * @return {number} The effective energy consumed on the day
+ */
+export function getEffectiveEnergyForDay(task, day, seen = new Set()) {
+	return getTreeEnergy(task, seen, false, day)
+}
+
+/**
+ * Checks whether a task was completed on the given local day.
+ *
+ * @param {object} task The task to check
+ * @param {moment.Moment} day The local day
+ * @return {boolean} Whether the task was completed on that day
+ */
+function isTaskCompletedOnDay(task, day) {
+	const momentValue = task?.completedDateMoment
+	return !!task?.completed
+		&& !!momentValue?.isValid?.()
+		&& momentValue.isSame(day, 'day')
+}
+
+/**
  * Computes the effective energy of a task tree.
  *
  * @param {object} task The task
  * @param {Set<string>} seen Already visited task identities
  * @param {boolean} skipClosed Whether closed subtasks are skipped
+ * @param {moment.Moment|null} [day] When set, only subtasks completed on that day are counted
  * @return {number} The effective energy of the task tree
  */
-function getTreeEnergy(task, seen, skipClosed) {
+function getTreeEnergy(task, seen, skipClosed, day = null) {
 	if (!task) {
 		return 0
 	}
@@ -77,7 +108,10 @@ function getTreeEnergy(task, seen, skipClosed) {
 		if (skipClosed && subTask?.closed) {
 			continue
 		}
-		total += getTreeEnergy(subTask, seen, skipClosed)
+		if (day && !isTaskCompletedOnDay(subTask, day)) {
+			continue
+		}
+		total += getTreeEnergy(subTask, seen, skipClosed, day)
 	}
 	if (identity !== null) {
 		seen.delete(identity)

@@ -16,8 +16,9 @@
  *
  */
 
-import { getEffectiveEnergy, getOpenEffectiveEnergy } from '../../../../src/utils/energyTree.js'
+import { getEffectiveEnergy, getEffectiveEnergyForDay, getOpenEffectiveEnergy } from '../../../../src/utils/energyTree.js'
 
+import moment from '@nextcloud/moment'
 import { describe, expect, it } from 'vitest'
 
 const task = (uid, energy = 0, subTasks = {}) => ({ uid, key: uid, energy, subTasks })
@@ -93,5 +94,41 @@ describe('utils/energyTree - getOpenEffectiveEnergy', () => {
 		expect(getOpenEffectiveEnergy(root)).toBe(3)
 		expect(getOpenEffectiveEnergy(null)).toBe(0)
 		expect(getOpenEffectiveEnergy(task('empty'))).toBe(0)
+	})
+})
+
+describe('utils/energyTree - getEffectiveEnergyForDay', () => {
+	const completedOn = (task, date) => ({
+		...task,
+		completed: true,
+		completedDateMoment: moment(date),
+	})
+
+	it('keeps the root rating when the root is rated', () => {
+		const child = completedOn(task('child', 3), '2019-01-01T10:00:00')
+		const root = completedOn(task('root', 5, { child }), '2019-01-01T12:00:00')
+		expect(getEffectiveEnergyForDay(root, moment('2019-01-01T12:00:00'))).toBe(5)
+	})
+
+	it('only sums subtasks completed on the requested day', () => {
+		const mondayChild = completedOn(task('mondayChild', 3), '2018-12-31T10:00:00')
+		const tuesdayChild = completedOn(task('tuesdayChild', 2), '2019-01-01T10:00:00')
+		const root = completedOn(task('root', 0, { mondayChild, tuesdayChild }), '2019-01-01T12:00:00')
+		expect(getEffectiveEnergyForDay(root, moment('2019-01-01T12:00:00'))).toBe(2)
+		expect(getEffectiveEnergyForDay(root, moment('2018-12-31T12:00:00'))).toBe(3)
+	})
+
+	it('handles nested subtrees and cycles', () => {
+		const grandChild = completedOn(task('grandChild', 4), '2019-01-01T09:00:00')
+		const child = completedOn(task('child', 0, { grandChild }), '2019-01-01T10:00:00')
+		const root = completedOn(task('root', 0, { child }), '2019-01-01T12:00:00')
+		expect(getEffectiveEnergyForDay(root, moment('2019-01-01T12:00:00'))).toBe(4)
+
+		const cycleRoot = completedOn(task('cycleRoot', 0), '2019-01-01T12:00:00')
+		const cycleChild = completedOn(task('cycleChild', 3), '2019-01-01T12:00:00')
+		cycleRoot.subTasks = { cycleChild }
+		cycleChild.subTasks = { cycleRoot }
+		expect(getEffectiveEnergyForDay(cycleRoot, moment('2019-01-01T12:00:00'))).toBe(3)
+		expect(getEffectiveEnergyForDay(null, moment('2019-01-01T12:00:00'))).toBe(0)
 	})
 })

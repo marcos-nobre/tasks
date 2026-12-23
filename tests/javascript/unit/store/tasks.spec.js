@@ -512,6 +512,107 @@ describe('store/tasks - energy getters', () => {
 		expect(days[0].tasks.map(task => task.key)).toEqual(['parent'])
 		expect(days[0].energy).toBe(4)
 	})
+
+	it('does not count a subtask completed on another day in today\'s consumption', () => {
+		const mondayChild = createFakeTask({
+			key: 'mondayChild',
+			related: 'parent',
+			completed: true,
+			closed: true,
+			completedDateMoment: moment(today).subtract(1, 'day'),
+			energy: 3,
+		})
+		const parent = createFakeTask({
+			key: 'parent',
+			completed: true,
+			closed: true,
+			completedDateMoment: moment(today),
+			energy: 0,
+			subTasks: { mondayChild },
+		})
+		const getters = { getAllTasks: [parent, mondayChild] }
+		const energyTodayTasks = tasksModule.getters.energyTodayTasks({}, getters)
+		expect(energyTodayTasks).toEqual([])
+		expect(tasksModule.getters.energyToday({}, { energyTodayTasks })).toBe(0)
+	})
+})
+
+describe('store/tasks - derived energy history', () => {
+	const completedOn = (date, overrides = {}) => createFakeTask({
+		completed: true,
+		closed: true,
+		completedDateMoment: moment(date),
+		...overrides,
+	})
+
+	it('derives the history from completed tasks using the same tree rules', () => {
+		const mondayChild = completedOn('2018-12-31T10:00:00', {
+			key: 'mondayChild',
+			uid: 'mondayChild',
+			related: 'parent',
+			energy: 3,
+		})
+		const tuesdayChild = completedOn('2019-01-01T10:00:00', {
+			key: 'tuesdayChild',
+			uid: 'tuesdayChild',
+			related: 'parent',
+			energy: 2,
+		})
+		const parent = completedOn('2019-01-01T11:00:00', {
+			key: 'parent',
+			uid: 'parent',
+			energy: 0,
+			subTasks: { mondayChild, tuesdayChild },
+		})
+		const wednesday = completedOn('2019-01-02T10:00:00', {
+			key: 'wednesday',
+			uid: 'wednesday',
+			energy: 4,
+		})
+		const getAllTasks = [parent, mondayChild, tuesdayChild, wednesday]
+
+		const history = tasksModule.getters.energyHistory({}, {
+			getAllTasks,
+			energyHistoryStatus: 'ready',
+		})
+
+		expect(history).toEqual([
+			{ date: '2018-12-31', consumed: 3, completedCount: 1 },
+			{ date: '2019-01-01', consumed: 2, completedCount: 1 },
+			{ date: '2019-01-02', consumed: 4, completedCount: 1 },
+		])
+	})
+
+	it('keeps the history empty until the completed tasks finished loading', () => {
+		const task = completedOn('2019-01-01T10:00:00', { key: 'done', energy: 4 })
+		for (const energyHistoryStatus of ['idle', 'loading', 'error']) {
+			expect(tasksModule.getters.energyHistory({}, {
+				getAllTasks: [task],
+				energyHistoryStatus,
+			})).toEqual([])
+		}
+	})
+
+	it('limits the history to the configured completed tasks period', () => {
+		const oldTask = completedOn('2018-11-20T10:00:00', { key: 'old', uid: 'old', energy: 5 })
+		const recentTask = completedOn('2018-12-31T10:00:00', { key: 'recent', uid: 'recent', energy: 2 })
+		const getters = {
+			getAllTasks: [oldTask, recentTask],
+			energyHistoryStatus: 'ready',
+		}
+
+		expect(tasksModule.getters.energyHistory({}, getters, {}, { completedMonths: 1 })).toEqual([
+			{ date: '2018-12-31', consumed: 2, completedCount: 1 },
+		])
+		expect(tasksModule.getters.energyHistory({}, getters, {}, { completedMonths: 0 })).toHaveLength(2)
+	})
+
+	it('stores the energy history loading status', () => {
+		const state = { energyHistoryStatus: 'idle' }
+		mutations.setEnergyHistoryStatus(state, 'error')
+		expect(state.energyHistoryStatus).toBe('error')
+		expect(tasksModule.getters.energyHistoryStatus({})).toBe('idle')
+	})
 })
 
 describe('store/tasks - energy remaining and fitting tasks', () => {

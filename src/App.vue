@@ -28,21 +28,17 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 		</NcAppContent>
 
 		<RouterView name="AppSidebar" />
-		<EnergyHistoryRecorder />
+		<EnergyWeeklyLoadWatcher />
 		<EnergyLimitModal />
 	</NcContent>
 </template>
 
 <script>
 import AppNavigation from './views/AppNavigation.vue'
-import EnergyHistoryRecorder from './components/EnergyHistoryRecorder.vue'
+import EnergyWeeklyLoadWatcher from './components/EnergyWeeklyLoadWatcher.vue'
 import EnergyLimitModal from './components/EnergyLimitModal.vue'
 import client from './services/cdav.js'
-import {
-	getCompletedSince,
-	getTodayCompletedSince,
-	shouldLoadTodayCompletedTasks,
-} from './utils/completedTasks.js'
+import { getCompletedSince } from './utils/completedTasks.js'
 
 import { emit, subscribe, unsubscribe } from '@nextcloud/event-bus'
 import { translate as t } from '@nextcloud/l10n'
@@ -56,7 +52,7 @@ export default {
 	name: 'App',
 	components: {
 		AppNavigation,
-		EnergyHistoryRecorder,
+		EnergyWeeklyLoadWatcher,
 		EnergyLimitModal,
 		NcAppContent,
 		NcContent,
@@ -117,33 +113,31 @@ export default {
 	},
 	methods: {
 		/**
-		 * Fetch the tasks of each calendar
+		 * Fetch the tasks of each calendar.
+		 *
+		 * With the energy feature enabled the completed tasks of the
+		 * configured period are always loaded, so the energy history is
+		 * rebuilt from CalDAV even when automatic loading is disabled. The
+		 * history status only becomes ready once every completed query
+		 * succeeded; a failed query is never shown as zero consumption.
 		 */
-		fetchTasks() {
-			// wait for all calendars to have fetched their tasks
-			return Promise.all(this.calendars.map(calendar =>
-				this.$store.dispatch('getTasksFromCalendar', { calendar, completed: false, related: null }),
-			)).then(() => {
+		async fetchTasks() {
+			const energyEnabled = !!this.$store.getters.energyEnabled
+			if (energyEnabled) {
+				this.$store.commit('setEnergyHistoryStatus', 'loading')
+			}
+			try {
+				// wait for all calendars to have fetched their tasks
+				await Promise.all(this.calendars.map(calendar =>
+					this.$store.dispatch('getTasksFromCalendar', { calendar, completed: false, related: null }),
+				))
 				const loadCompletedOnStart = this.$store.getters.loadCompletedOnStart
-				if (!loadCompletedOnStart) {
-					// The energy feature needs the tasks completed today to keep
-					// the daily totals correct, even without the automatic
-					// loading of completed tasks.
-					if (shouldLoadTodayCompletedTasks(this.$store.getters.energyEnabled, loadCompletedOnStart)) {
-						const completedSince = getTodayCompletedSince()
-						return Promise.all(this.calendars.map(calendar =>
-							this.$store.dispatch('getTasksFromCalendar', {
-								calendar,
-								completed: true,
-								related: null,
-								completedSince,
-							}),
-						))
-					}
+				if (!loadCompletedOnStart && !energyEnabled) {
+					this.$store.commit('setEnergyHistoryStatus', 'idle')
 					return
 				}
 				const completedSince = getCompletedSince(this.$store.getters.completedMonths)
-				return Promise.all(this.calendars.map(calendar =>
+				const results = await Promise.all(this.calendars.map(calendar =>
 					this.$store.dispatch('getTasksFromCalendar', {
 						calendar,
 						completed: true,
@@ -151,9 +145,20 @@ export default {
 						completedSince,
 					}),
 				))
-			}).then(() => {
+				if (!energyEnabled) {
+					this.$store.commit('setEnergyHistoryStatus', 'idle')
+					return
+				}
+				const failed = !Array.isArray(results) || results.some(result => !Array.isArray(result))
+				this.$store.commit('setEnergyHistoryStatus', failed ? 'error' : 'ready')
+			} catch (error) {
+				if (energyEnabled) {
+					this.$store.commit('setEnergyHistoryStatus', 'error')
+				}
+				console.error(error)
+			} finally {
 				this.loading = false
-			})
+			}
 		},
 
 		/**

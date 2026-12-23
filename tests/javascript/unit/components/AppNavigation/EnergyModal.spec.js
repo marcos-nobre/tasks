@@ -17,7 +17,6 @@
  */
 
 import EnergyModal from '../../../../../src/components/AppNavigation/EnergyModal.vue'
-import { recordEnergyDay } from '../../../../../src/utils/energyHistory.js'
 
 import { shallowMount } from '@vue/test-utils'
 import moment from '@nextcloud/moment'
@@ -31,7 +30,7 @@ const createDay = (offset, energy = 0, tasks = [], overdue = false) => ({
 	overdue,
 })
 
-const createTestStore = ({ dailyEnergy = 15, days, remaining = 0, fittingTasks = [] } = {}) => createStore({
+const createTestStore = ({ dailyEnergy = 15, days, remaining = 0, fittingTasks = [], history = [], historyStatus = 'ready' } = {}) => createStore({
 	state: {
 		dailyEnergy,
 		energyToday: 0,
@@ -41,6 +40,8 @@ const createTestStore = ({ dailyEnergy = 15, days, remaining = 0, fittingTasks =
 		energyPlannedByDay: days || Array.from({ length: 7 }, (_, index) => createDay(index)),
 		energyRemainingToday: remaining,
 		energyFittingTasks: fittingTasks,
+		energyHistory: history,
+		energyHistoryStatus: historyStatus,
 	},
 	getters: {
 		energyToday: state => state.energyToday,
@@ -50,6 +51,8 @@ const createTestStore = ({ dailyEnergy = 15, days, remaining = 0, fittingTasks =
 		energyPlannedByDay: state => state.energyPlannedByDay,
 		energyRemainingToday: state => state.energyRemainingToday,
 		energyFittingTasks: state => state.energyFittingTasks,
+		energyHistory: state => state.energyHistory,
+		energyHistoryStatus: state => state.energyHistoryStatus,
 		dailyEnergy: state => state.dailyEnergy,
 	},
 	actions: {
@@ -138,13 +141,27 @@ describe('AppNavigation/EnergyModal.vue - weekly summary', () => {
 		expect(wrapper.find('.energy-modal__empty').exists()).toBe(true)
 	})
 
-	it('renders weekly bars, healthy/over classes, trend and message', () => {
-		recordEnergyDay({ date: '2018-12-25', consumed: 40, completedCount: 4 })
-		recordEnergyDay({ date: '2018-12-30', consumed: 10, completedCount: 2 })
-		recordEnergyDay({ date: '2018-12-31', consumed: 15, completedCount: 3 })
-		recordEnergyDay({ date: '2019-01-01', consumed: 20, completedCount: 4 })
+	it('shows the loading state while the history is fetched', () => {
+		const wrapper = mountModal(createTestStore({ historyStatus: 'loading' }))
+		expect(wrapper.find('.energy-modal__weekly').exists()).toBe(false)
+		expect(wrapper.text()).toContain('Loading energy history')
+	})
 
-		const wrapper = mountModal(createTestStore({ dailyEnergy: 15 }))
+	it('shows the error state when the history could not be loaded', () => {
+		const wrapper = mountModal(createTestStore({ historyStatus: 'error' }))
+		expect(wrapper.find('.energy-modal__weekly').exists()).toBe(false)
+		expect(wrapper.text()).toContain('Could not load energy history')
+	})
+
+	it('renders weekly bars, healthy/over classes, trend and message', () => {
+		const history = [
+			{ date: '2018-12-25', consumed: 40, completedCount: 4 },
+			{ date: '2018-12-30', consumed: 10, completedCount: 2 },
+			{ date: '2018-12-31', consumed: 15, completedCount: 3 },
+			{ date: '2019-01-01', consumed: 20, completedCount: 4 },
+		]
+
+		const wrapper = mountModal(createTestStore({ dailyEnergy: 15, history }))
 		expect(wrapper.find('.energy-modal__weekly').exists()).toBe(true)
 		expect(wrapper.findAll('.weekly__day')).toHaveLength(7)
 		expect(wrapper.findAll('.weekly__day--in-band')).toHaveLength(2)
@@ -156,8 +173,8 @@ describe('AppNavigation/EnergyModal.vue - weekly summary', () => {
 	})
 
 	it('labels the weekdays with their full names from Sunday to Saturday', () => {
-		recordEnergyDay({ date: '2018-12-30', consumed: 10, completedCount: 2 })
-		const wrapper = mountModal(createTestStore({ dailyEnergy: 15 }))
+		const history = [{ date: '2018-12-30', consumed: 10, completedCount: 2 }]
+		const wrapper = mountModal(createTestStore({ dailyEnergy: 15, history }))
 		const labels = wrapper.findAll('.weekly__label')
 		expect(labels).toHaveLength(7)
 		const sunday = moment('2018-12-30')
@@ -171,11 +188,13 @@ describe('AppNavigation/EnergyModal.vue - weekly summary', () => {
 	})
 
 	it('shows the weekly high load alert when three consecutive days are heavy', () => {
-		recordEnergyDay({ date: '2018-12-30', consumed: 14, completedCount: 2 })
-		recordEnergyDay({ date: '2018-12-31', consumed: 14, completedCount: 2 })
-		recordEnergyDay({ date: '2019-01-01', consumed: 14, completedCount: 2 })
+		const history = [
+			{ date: '2018-12-30', consumed: 14, completedCount: 2 },
+			{ date: '2018-12-31', consumed: 14, completedCount: 2 },
+			{ date: '2019-01-01', consumed: 14, completedCount: 2 },
+		]
 
-		const wrapper = mountModal(createTestStore({ dailyEnergy: 15 }))
+		const wrapper = mountModal(createTestStore({ dailyEnergy: 15, history }))
 		expect(wrapper.find('.energy-modal__weekly-alert').exists()).toBe(true)
 		expect(wrapper.find('.energy-modal__weekly-alert').text()).toContain('42')
 	})

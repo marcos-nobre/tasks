@@ -90,7 +90,13 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 			</p>
 
 			<h3>{{ t('tasks', 'Weekly summary') }}</h3>
-			<div v-if="weeklySummary.trackedDays > 0" class="energy-modal__weekly">
+			<p v-if="energyHistoryStatus === 'loading'" class="energy-modal__empty">
+				{{ t('tasks', 'Loading energy history') }}
+			</p>
+			<p v-else-if="energyHistoryStatus === 'error'" class="energy-modal__empty">
+				{{ t('tasks', 'Could not load energy history') }}
+			</p>
+			<div v-else-if="weeklySummary.trackedDays > 0" class="energy-modal__weekly">
 				<p v-if="hasWeeklyLoadAlert" class="energy-modal__weekly-alert">
 					{{ weeklyLoadAlertLabel }}
 				</p>
@@ -149,7 +155,6 @@ import NcTextField from '@nextcloud/vue/components/NcTextField'
 import { dayOfTask } from '../../store/storeHelper.js'
 import { formatEnergy, getHealthyBand } from '../../utils/energy.js'
 import {
-	getEnergyHistory,
 	getRecentEnergyTotal,
 	shouldShowWeeklyAlert,
 	summarizeWeek,
@@ -182,6 +187,8 @@ export default {
 			'energyPlannedByDay',
 			'energyRemainingToday',
 			'energyFittingTasks',
+			'energyHistory',
+			'energyHistoryStatus',
 			'dailyEnergy',
 		]),
 		fittingTasksTitle() {
@@ -212,13 +219,14 @@ export default {
 			return this.energyToday > this.dailyEnergy || this.energyPlannedToday > this.dailyEnergy
 		},
 		weeklySummary() {
-			return summarizeWeek(getEnergyHistory(14), this.dailyEnergy)
+			return summarizeWeek(this.energyHistory, this.dailyEnergy)
 		},
 		hasWeeklyLoadAlert() {
-			return shouldShowWeeklyAlert(getEnergyHistory(14), this.dailyEnergy)
+			return this.energyHistoryStatus === 'ready'
+				&& shouldShowWeeklyAlert(this.energyHistory, this.dailyEnergy)
 		},
 		weeklyLoadTotal() {
-			return getRecentEnergyTotal(getEnergyHistory(14), 7)
+			return getRecentEnergyTotal(this.energyHistory, 7)
 		},
 		weeklyLoadAlertLabel() {
 			return t('tasks', 'High load: {total} points in 7 days', {

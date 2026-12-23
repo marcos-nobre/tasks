@@ -80,7 +80,7 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 							@update:model-value="value => setSetting({ type: 'loadCompletedOnStart', value: value ? 1 : 0 })" />
 						<SettingsTooltip :description="featureDescriptions.loadCompletedOnStart" />
 					</div>
-					<div v-if="loadCompletedOnStart" class="settings-page__row">
+					<div v-if="loadCompletedOnStart || energyEnabled" class="settings-page__row">
 						<CalendarRange :size="20" />
 						<label for="completedMonths">
 							{{ t('tasks', 'Completed tasks period') }}
@@ -301,7 +301,7 @@ export default {
 		featureDescriptions() {
 			return {
 				energyEnabled: t('tasks', 'Rate each task by duration and complexity to get an effort score. Define how much energy is healthy to spend per day and get a warning when you go above it.'),
-				loadCompletedOnStart: t('tasks', 'Load completed tasks when the app starts. You can choose to fetch completed tasks from 1, 3, 6 or 12 months, or all of them.'),
+				loadCompletedOnStart: t('tasks', 'Load completed tasks when the app starts. This period also limits how far back the energy history is rebuilt from completed tasks, even when automatic loading is off. You can choose 1, 3, 6 or 12 months, or all of them.'),
 				completionSoundEnabled: t('tasks', 'Play a short sound as feedback whenever you complete a task.'),
 				deletionSoundEnabled: t('tasks', 'Play a short sound whenever you delete a task or empty the trash bin.'),
 			}
