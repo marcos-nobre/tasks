@@ -16,7 +16,7 @@
  *
  */
 
-import { getEffectiveEnergy } from '../../../../src/utils/energyTree.js'
+import { getEffectiveEnergy, getOpenEffectiveEnergy } from '../../../../src/utils/energyTree.js'
 
 import { describe, expect, it } from 'vitest'
 
@@ -60,5 +60,38 @@ describe('utils/energyTree - getEffectiveEnergy', () => {
 		expect(getEffectiveEnergy(a)).toBe(0)
 		expect(getEffectiveEnergy(null)).toBe(0)
 		expect(getEffectiveEnergy(task('empty'))).toBe(0)
+	})
+})
+
+describe('utils/energyTree - getOpenEffectiveEnergy', () => {
+	it('skips closed subtasks when the root is unrated', () => {
+		const done = { ...task('done', 3), closed: true }
+		const open = task('open', 2)
+		const root = task('root', 0, { done, open })
+		expect(getOpenEffectiveEnergy(root)).toBe(2)
+	})
+
+	it('keeps the root rating when the root is rated', () => {
+		const done = { ...task('done', 3), closed: true }
+		const root = task('root', 5, { done })
+		expect(getOpenEffectiveEnergy(root)).toBe(5)
+	})
+
+	it('skips closed subtrees recursively', () => {
+		const doneChild = { ...task('doneChild', 4), closed: true }
+		const doneParent = { ...task('doneParent', 0, { doneChild }), closed: true }
+		const openChild = task('openChild', 2)
+		const root = task('root', 0, { doneParent, openChild })
+		expect(getOpenEffectiveEnergy(root)).toBe(2)
+	})
+
+	it('guards against cycles and empty tasks', () => {
+		const root = task('root')
+		const child = task('child', 3)
+		root.subTasks = { child }
+		child.subTasks = { root }
+		expect(getOpenEffectiveEnergy(root)).toBe(3)
+		expect(getOpenEffectiveEnergy(null)).toBe(0)
+		expect(getOpenEffectiveEnergy(task('empty'))).toBe(0)
 	})
 })

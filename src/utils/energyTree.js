@@ -30,6 +30,33 @@
  * @return {number} The effective energy of the task tree
  */
 export function getEffectiveEnergy(task, seen = new Set()) {
+	return getTreeEnergy(task, seen, false)
+}
+
+/**
+ * Returns the energy still planned for a task tree.
+ *
+ * Like getEffectiveEnergy, but closed subtasks are skipped: their energy was
+ * already counted when they were completed, so it must not be planned again
+ * through the parent task.
+ *
+ * @param {object} task The task
+ * @param {Set<string>} [seen] Already visited task identities
+ * @return {number} The effective open energy of the task tree
+ */
+export function getOpenEffectiveEnergy(task, seen = new Set()) {
+	return getTreeEnergy(task, seen, true)
+}
+
+/**
+ * Computes the effective energy of a task tree.
+ *
+ * @param {object} task The task
+ * @param {Set<string>} seen Already visited task identities
+ * @param {boolean} skipClosed Whether closed subtasks are skipped
+ * @return {number} The effective energy of the task tree
+ */
+function getTreeEnergy(task, seen, skipClosed) {
 	if (!task) {
 		return 0
 	}
@@ -47,7 +74,10 @@ export function getEffectiveEnergy(task, seen = new Set()) {
 	const subTasks = task.subTasks && typeof task.subTasks === 'object' ? task.subTasks : {}
 	let total = 0
 	for (const subTask of Object.values(subTasks)) {
-		total += getEffectiveEnergy(subTask, seen)
+		if (skipClosed && subTask?.closed) {
+			continue
+		}
+		total += getTreeEnergy(subTask, seen, skipClosed)
 	}
 	if (identity !== null) {
 		seen.delete(identity)

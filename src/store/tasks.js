@@ -35,7 +35,7 @@ import moment from '@nextcloud/moment'
 
 import ICAL from 'ical.js'
 import { randomUUID } from '../utils/crypto.js'
-import { getEffectiveEnergy } from '../utils/energyTree.js'
+import { getEffectiveEnergy, getOpenEffectiveEnergy } from '../utils/energyTree.js'
 import { playTaskCompletionSound, playTaskDeletionSound } from '../utils/soundEffects.js'
 import { computeSubtaskCompletion, MAX_SUBTASK_COMPLETE } from '../utils/subtaskCompletion.js'
 import { parseTaskKeywords } from '../utils/taskKeywords.js'
@@ -458,7 +458,7 @@ const getters = {
 		const effectiveEnergyCache = new Map()
 		const effectiveEnergy = task => {
 			if (!effectiveEnergyCache.has(task)) {
-				effectiveEnergyCache.set(task, getEffectiveEnergy(task))
+				effectiveEnergyCache.set(task, getOpenEffectiveEnergy(task))
 			}
 			return effectiveEnergyCache.get(task)
 		}
@@ -478,7 +478,7 @@ const getters = {
 	 * @return {number} The energy planned for today
 	 */
 	energyPlannedToday: (state, getters) => {
-		return getters.energyPlannedTodayTasks.reduce((sum, task) => sum + getEffectiveEnergy(task), 0)
+		return getters.energyPlannedTodayTasks.reduce((sum, task) => sum + getOpenEffectiveEnergy(task), 0)
 	},
 
 	/**
@@ -521,7 +521,7 @@ const getters = {
 		const effectiveEnergyCache = new Map()
 		const effectiveEnergy = task => {
 			if (!effectiveEnergyCache.has(task)) {
-				effectiveEnergyCache.set(task, getEffectiveEnergy(task))
+				effectiveEnergyCache.set(task, getOpenEffectiveEnergy(task))
 			}
 			return effectiveEnergyCache.get(task)
 		}
@@ -568,7 +568,7 @@ const getters = {
 		const effectiveEnergyCache = new Map()
 		const effectiveEnergy = task => {
 			if (!effectiveEnergyCache.has(task)) {
-				effectiveEnergyCache.set(task, getEffectiveEnergy(task))
+				effectiveEnergyCache.set(task, getOpenEffectiveEnergy(task))
 			}
 			return effectiveEnergyCache.get(task)
 		}

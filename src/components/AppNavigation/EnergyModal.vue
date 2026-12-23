@@ -154,7 +154,7 @@ import {
 	shouldShowWeeklyAlert,
 	summarizeWeek,
 } from '../../utils/energyHistory.js'
-import { getEffectiveEnergy } from '../../utils/energyTree.js'
+import { getOpenEffectiveEnergy } from '../../utils/energyTree.js'
 
 import { mapGetters, mapActions } from 'vuex'
 
@@ -298,7 +298,7 @@ export default {
 
 		fittingEnergy(task) {
 			return t('tasks', '{energy} points', {
-				energy: formatEnergy(getEffectiveEnergy(task)),
+				energy: formatEnergy(getOpenEffectiveEnergy(task)),
 			})
 		},
 
