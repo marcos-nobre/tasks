@@ -372,3 +372,27 @@ describe('store/tasks - recurring completion', () => {
 		expect(context.commit).not.toHaveBeenCalledWith('setStatus', expect.anything())
 	})
 })
+
+describe('store/tasks - recurring completion and energy', () => {
+	it('counts the completed occurrence energy once today', async () => {
+		const { context, calendar, register } = createContext()
+		const { parent, openSubtask, completedSubtask } = createRecurringTaskWithSubtasks()
+		register(parent)
+		register(openSubtask)
+		register(completedSubtask)
+		context.commit('setEnergy', { task: parent, time: 4, complexity: 4 })
+		context.commit('setEnergy', { task: openSubtask, time: 2, complexity: 2 })
+		context.commit('setEnergy', { task: completedSubtask, time: 3, complexity: 3 })
+
+		await actions.handleRecurringTaskCompletion(context, { task: parent })
+
+		const getAllTasks = Object.values(calendar.tasks)
+		const energyTodayTasks = tasksModule.getters.energyTodayTasks({}, { getAllTasks })
+		expect(energyTodayTasks).toHaveLength(1)
+		expect(energyTodayTasks[0].uid).not.toBe(parent.uid)
+		expect(energyTodayTasks[0].related).toBeNull()
+		expect(energyTodayTasks[0].isRecurring).toBe(false)
+		expect(tasksModule.getters.energyToday({}, { energyTodayTasks })).toBe(4)
+		expect(tasksModule.getters.energyPlannedTodayTasks({}, { getAllTasks })).toEqual([])
+	})
+})
