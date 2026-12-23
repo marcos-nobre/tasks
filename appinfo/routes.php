@@ -40,6 +40,7 @@ return [
 			'postfix' => 'view.collections.collection',
 			'requirements' => array('collection' => '.+')
 		],
+		['name' => 'page#index',				'url' => '/energy',			'verb' => 'GET', 'postfix' => 'view.energy'],
 
 		['name' => 'collections#getCollections','url' => '/api/v1/collections',										'verb' => 'GET'],
 		['name' => 'collections#setVisibility',	'url' => '/api/v1/collection/{collectionID}/visibility/{visibility}',	'verb' => 'POST'],

@@ -1,0 +1,71 @@
+/**
+ * @license AGPL-3.0-or-later
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import EnergyTaskList from '../../../../../src/components/EnergyDashboard/EnergyTaskList.vue'
+import { formatEnergy } from '../../../../../src/utils/energy.js'
+
+import { RouterLinkStub, shallowMount } from '@vue/test-utils'
+import { describe, expect, it } from 'vitest'
+
+const mountList = (props) => shallowMount(EnergyTaskList, {
+	props,
+	global: {
+		stubs: {
+			RouterLink: RouterLinkStub,
+		},
+	},
+})
+
+describe('EnergyDashboard/EnergyTaskList.vue', () => {
+	it('links tasks with a route and renders the energy and meta', () => {
+		const wrapper = mountList({
+			items: [{
+				key: 'task',
+				summary: 'Write report',
+				energy: 2.5,
+				meta: 'Today',
+				to: { name: 'calendarsTask', params: { calendarId: 'work', taskId: 'task.ics' } },
+			}],
+			emptyText: 'Empty',
+		})
+		const link = wrapper.findComponent(RouterLinkStub)
+		expect(link.exists()).toBe(true)
+		expect(link.props('to')).toEqual({
+			name: 'calendarsTask',
+			params: { calendarId: 'work', taskId: 'task.ics' },
+		})
+		expect(wrapper.text()).toContain('Write report')
+		expect(wrapper.text()).toContain(`${formatEnergy(2.5)} points`)
+		expect(wrapper.text()).toContain('Today')
+	})
+
+	it('renders unrated items without an energy label and without a link', () => {
+		const wrapper = mountList({
+			items: [{ key: 'unrated', summary: 'Unrated task', energy: null, meta: 'No rating', to: null }],
+		})
+		expect(wrapper.findComponent(RouterLinkStub).exists()).toBe(false)
+		expect(wrapper.find('.energy-task-list__summary').text()).toBe('Unrated task')
+		expect(wrapper.find('.energy-task-list__energy').exists()).toBe(false)
+		expect(wrapper.text()).toContain('No rating')
+	})
+
+	it('shows the empty text when there are no items', () => {
+		const wrapper = mountList({ items: [], emptyText: 'No tasks completed today' })
+		expect(wrapper.find('.energy-task-list').exists()).toBe(false)
+		expect(wrapper.find('.energy-task-list__empty').text()).toBe('No tasks completed today')
+	})
+})

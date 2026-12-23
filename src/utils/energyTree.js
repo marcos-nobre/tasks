@@ -71,7 +71,7 @@ export function getEffectiveEnergyForDay(task, day, seen = new Set()) {
  * @param {moment.Moment} day The local day
  * @return {boolean} Whether the task was completed on that day
  */
-function isTaskCompletedOnDay(task, day) {
+export function isTaskCompletedOnDay(task, day) {
 	const momentValue = task?.completedDateMoment
 	return !!task?.completed
 		&& !!momentValue?.isValid?.()

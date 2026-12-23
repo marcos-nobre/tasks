@@ -36,6 +36,7 @@ import moment from '@nextcloud/moment'
 import ICAL from 'ical.js'
 import { randomUUID } from '../utils/crypto.js'
 import { buildEnergyHistory, buildTaskUidIndex, getCompletedEnergyForDate, hasAncestorInBucket } from '../utils/energyConsumption.js'
+import { getEnergyHistoryOldestDate } from '../utils/energyHistory.js'
 import { getEffectiveEnergyForDay, getOpenEffectiveEnergy } from '../utils/energyTree.js'
 import { playTaskCompletionSound, playTaskDeletionSound } from '../utils/soundEffects.js'
 import { computeSubtaskCompletion, MAX_SUBTASK_COMPLETE } from '../utils/subtaskCompletion.js'
@@ -409,10 +410,7 @@ const getters = {
 		if (getters.energyHistoryStatus !== 'ready') {
 			return []
 		}
-		const months = Number(rootGetters?.completedMonths)
-		const oldestDate = Number.isFinite(months) && months > 0
-			? moment().subtract(months, 'months').format('YYYY-MM-DD')
-			: null
+		const oldestDate = getEnergyHistoryOldestDate(rootGetters?.completedMonths)
 		return buildEnergyHistory(getters.getAllTasks || [], { oldestDate })
 	},
 
