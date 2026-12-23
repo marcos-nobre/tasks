@@ -24,6 +24,7 @@ import { getInitialRoute } from './utils/router.js'
 import AppSidebar from './views/AppSidebar.vue'
 import Calendar from './views/AppContent/Calendar.vue'
 import Collections from './views/AppContent/Collections.vue'
+import EnergyDashboard from './views/AppContent/EnergyDashboard.vue'
 import Settings from './views/AppContent/Settings.vue'
 
 import { getRootUrl, generateUrl } from '@nextcloud/router'
@@ -43,6 +44,11 @@ const routes = [
 		name: 'settings',
 		path: '/settings',
 		component: Settings,
+	},
+	{
+		name: 'energy',
+		path: '/energy',
+		component: EnergyDashboard,
 	},
 	{
 		path: '/collections/:collectionId',

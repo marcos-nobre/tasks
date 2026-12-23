@@ -18,13 +18,16 @@
 
 import {
 	ENERGY_WEEKLY_ALERT_STORAGE_KEY,
+	getEnergyHistoryOldestDate,
 	getRecentEnergyTotal,
 	getWeekStart,
 	getWeeklyAlertKey,
 	hasWeeklyAlertBeenShown,
 	markWeeklyAlertShown,
 	shouldShowWeeklyAlert,
+	suggestDailyEnergyLimit,
 	summarizeWeek,
+	summarizeWeeks,
 } from '../../../../src/utils/energyHistory.js'
 
 import moment from '@nextcloud/moment'
@@ -177,5 +180,118 @@ describe('utils/energyHistory - weekly load alert', () => {
 		markWeeklyAlertShown()
 		expect(hasWeeklyAlertBeenShown()).toBe(true)
 		expect(localStorage.getItem(ENERGY_WEEKLY_ALERT_STORAGE_KEY)).toBe('2018-12-30')
+	})
+})
+
+describe('utils/energyHistory - week selection and comparison', () => {
+	// The test clock is fixed at Tuesday 2019-01-01T12:34:56.
+	const history = [
+		{ date: '2018-12-25', consumed: 40, completedCount: 4 },
+		{ date: '2018-12-30', consumed: 12, completedCount: 2 },
+		{ date: '2018-12-31', consumed: 20, completedCount: 3 },
+		{ date: '2019-01-01', consumed: 15, completedCount: 2 },
+	]
+
+	it('summarizes an arbitrary reference week', () => {
+		const summary = summarizeWeek(history, 15, moment('2018-12-24T12:00:00'))
+		expect(summary.weekStartKey).toBe('2018-12-23')
+		expect(summary.weekEndKey).toBe('2018-12-29')
+		expect(summary.isCurrentWeek).toBe(false)
+		expect(summary.isPastWeek).toBe(true)
+		expect(summary.elapsedDays).toBe(7)
+		expect(summary.trackedDays).toBe(1)
+		expect(summary.total).toBe(40)
+		expect(summary.days[2].dateKey).toBe('2018-12-25')
+	})
+
+	it('computes the elapsed average and the same-days comparison for the current week', () => {
+		const summary = summarizeWeek(history, 15)
+		expect(summary.isCurrentWeek).toBe(true)
+		expect(summary.elapsedDays).toBe(3)
+		expect(summary.total).toBe(47)
+		expect(summary.average).toBeCloseTo(47 / 7)
+		expect(summary.elapsedAverage).toBeCloseTo(47 / 3)
+		expect(summary.comparisonTrackedDays).toBe(1)
+		expect(summary.comparisonTotal).toBe(40)
+		expect(summary.comparisonTrend).toBe(7)
+		expect(summary.hasComparison).toBe(true)
+	})
+
+	it('marks days and weeks outside the loaded history period as unavailable', () => {
+		const summary = summarizeWeek(history, 15, moment(), '2019-01-01')
+		expect(summary.days[0].available).toBe(false)
+		expect(summary.days[1].available).toBe(false)
+		expect(summary.days[2].available).toBe(true)
+		expect(summary.available).toBe(true)
+		expect(summary.partial).toBe(true)
+
+		const oldWeek = summarizeWeek(history, 15, moment('2018-12-24T12:00:00'), '2018-12-31')
+		expect(oldWeek.available).toBe(false)
+		expect(oldWeek.hasComparison).toBe(false)
+	})
+
+	it('summarizes four consecutive weeks oldest first', () => {
+		const weeks = summarizeWeeks(history, 15, moment('2019-01-01T12:00:00'), 4)
+		expect(weeks).toHaveLength(4)
+		expect(weeks.map(week => week.weekStartKey)).toEqual([
+			'2018-12-09',
+			'2018-12-16',
+			'2018-12-23',
+			'2018-12-30',
+		])
+		expect(weeks[3].isCurrentWeek).toBe(true)
+	})
+})
+
+describe('utils/energyHistory - history period', () => {
+	it('returns the oldest date for a period in months and null for all', () => {
+		expect(getEnergyHistoryOldestDate(3, moment('2019-01-01T12:00:00'))).toBe('2018-10-01')
+		expect(getEnergyHistoryOldestDate(0)).toBe(null)
+		expect(getEnergyHistoryOldestDate(undefined)).toBe(null)
+		expect(getEnergyHistoryOldestDate('abc')).toBe(null)
+	})
+})
+
+describe('utils/energyHistory - daily limit suggestion', () => {
+	// Test clock is Tuesday 2019-01-01; the window is 2018-12-05..2019-01-01.
+	const entry = (date, consumed) => ({ date, consumed, completedCount: 1 })
+
+	const buildHistory = (days, start = '2018-12-20') => {
+		const values = []
+		for (let index = 0; index < days; index++) {
+			const date = moment(start, 'YYYY-MM-DD').add(index, 'days').format('YYYY-MM-DD')
+			values.push(entry(date, index + 1))
+		}
+		return values
+	}
+
+	it('requires the minimum sample of recorded days', () => {
+		const nineDays = suggestDailyEnergyLimit(buildHistory(9))
+		expect(nineDays.sampleSize).toBe(9)
+		expect(nineDays.requiredSampleSize).toBe(10)
+		expect(nineDays.windowDays).toBe(28)
+		expect(nineDays.suggestion).toBe(null)
+
+		const tenDays = suggestDailyEnergyLimit(buildHistory(10))
+		expect(tenDays.sampleSize).toBe(10)
+		expect(tenDays.suggestion).toBe(8)
+	})
+
+	it('ignores days outside the rolling window and days without records', () => {
+		const history = [
+			entry('2018-11-01', 40),
+			...buildHistory(10, '2018-12-20'),
+		]
+		const suggestion = suggestDailyEnergyLimit(history)
+		expect(suggestion.sampleSize).toBe(10)
+		expect(suggestion.suggestion).toBe(8)
+		expect(suggestDailyEnergyLimit([]).suggestion).toBe(null)
+	})
+
+	it('rounds the percentile up and keeps the suggestion at least one', () => {
+		const history = buildHistory(10, '2018-12-20').map(item => ({ ...item, consumed: 1.2 }))
+		expect(suggestDailyEnergyLimit(history).suggestion).toBe(2)
+		const tiny = buildHistory(10, '2018-12-20').map(item => ({ ...item, consumed: 0.1 }))
+		expect(suggestDailyEnergyLimit(tiny).suggestion).toBe(1)
 	})
 })

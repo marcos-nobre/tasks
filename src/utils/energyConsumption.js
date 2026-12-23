@@ -18,7 +18,7 @@
  *
  */
 
-import { getEffectiveEnergyForDay } from './energyTree.js'
+import { getEffectiveEnergyForDay, isTaskCompletedOnDay } from './energyTree.js'
 
 /**
  * Builds a lookup map from task UID to task for a list of tasks.
@@ -97,6 +97,79 @@ export function getCompletedEnergyForDate(tasks, day) {
 		tasks: completedTasks,
 		consumed,
 	}
+}
+
+/**
+ * Collects the leaf contributions of a completed task tree for a local day.
+ *
+ * A task with its own rating contributes once with that rating. An unrated
+ * task contributes through the subtasks completed on the same day, so the sum
+ * always matches getEffectiveEnergyForDay for the same tree.
+ *
+ * @param {object} task The completed task
+ * @param {moment.Moment} day The local day
+ * @param {Array<{task: object, energy: number}>} contributions Collected contributions
+ * @param {Set<string>} seen Already visited task identities
+ */
+function collectTaskContributions(task, day, contributions, seen) {
+	if (!task) {
+		return
+	}
+	const identity = task.uid ?? task.key ?? null
+	if (identity !== null && seen.has(identity)) {
+		return
+	}
+	const ownEnergy = Number(task.energy) || 0
+	if (ownEnergy > 0) {
+		contributions.push({ task, energy: ownEnergy })
+		return
+	}
+	if (identity !== null) {
+		seen.add(identity)
+	}
+	const subTasks = task.subTasks && typeof task.subTasks === 'object' ? task.subTasks : {}
+	for (const subTask of Object.values(subTasks)) {
+		if (!isTaskCompletedOnDay(subTask, day)) {
+			continue
+		}
+		collectTaskContributions(subTask, day, contributions, seen)
+	}
+	if (identity !== null) {
+		seen.delete(identity)
+	}
+}
+
+/**
+ * Returns the leaf tasks and energies that make up the consumed energy of a
+ * local day. The sum of the contributions equals the consumed energy returned
+ * by getCompletedEnergyForDate for the same tasks and day.
+ *
+ * @param {Array<object>} tasks The tasks to inspect
+ * @param {moment.Moment} day The local day
+ * @return {Array<{task: object, energy: number}>} The contributions
+ */
+export function getCompletedEnergyContributions(tasks, day) {
+	const list = Array.isArray(tasks) ? tasks : []
+	const taskIndex = buildTaskUidIndex(list)
+	const effectiveEnergyCache = new Map()
+	const effectiveEnergy = task => {
+		if (!effectiveEnergyCache.has(task)) {
+			effectiveEnergyCache.set(task, getEffectiveEnergyForDay(task, day))
+		}
+		return effectiveEnergyCache.get(task)
+	}
+	const qualifies = task => task.completed
+		&& task.completedDateMoment?.isValid?.()
+		&& task.completedDateMoment.isSame(day, 'day')
+		&& effectiveEnergy(task) > 0
+	const completedTasks = list.filter(task => {
+		return qualifies(task) && !hasAncestorInBucket(task, qualifies, taskIndex)
+	})
+	const contributions = []
+	for (const task of completedTasks) {
+		collectTaskContributions(task, day, contributions, new Set())
+	}
+	return contributions
 }
 
 /**

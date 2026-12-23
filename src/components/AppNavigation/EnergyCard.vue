@@ -18,37 +18,33 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 
 <template>
 	<li class="energy-card reactive"
-		:class="{ 'energy-card--over': overLimit }"
-		role="button"
-		tabindex="0"
-		:aria-label="t('tasks', 'Open energy overview')"
-		@click="modalOpen = true"
-		@keydown.enter.prevent="modalOpen = true"
-		@keydown.space.prevent="modalOpen = true">
-		<div class="energy-card__header">
-			<LightningBolt :size="20" />
-			<span class="energy-card__title">{{ t('tasks', 'Energy today') }}</span>
-			<span class="energy-card__value">{{ t('tasks', '{used}/{limit}', { used: formattedEnergyToday, limit: formattedDailyEnergy }) }}</span>
-		</div>
-		<NcProgressBar class="energy-card__bar"
-			:value="consumedPercentage"
-			:error="overLimit" />
-		<div class="energy-card__forecast">
-			{{ t('tasks', 'Planned: {planned}/{limit}', { planned: formattedEnergyPlannedToday, limit: formattedDailyEnergy }) }}
-		</div>
-		<div class="energy-card__band">
-			{{ t('tasks', 'Healthy: {min}–{max}', healthyBandLabel) }}
-		</div>
-		<div v-if="weeklyAlert" class="energy-card__weekly-alert">
-			{{ weeklyAlertLabel }}
-		</div>
-		<EnergyModal v-if="modalOpen" @close="modalOpen = false" />
+		:class="{ 'energy-card--over': overLimit }">
+		<RouterLink class="energy-card__link"
+			:to="{ name: 'energy' }"
+			:aria-label="t('tasks', 'Open energy overview')">
+			<div class="energy-card__header">
+				<LightningBolt :size="20" />
+				<span class="energy-card__title">{{ t('tasks', 'Energy today') }}</span>
+				<span class="energy-card__value">{{ t('tasks', '{used}/{limit}', { used: formattedEnergyToday, limit: formattedDailyEnergy }) }}</span>
+			</div>
+			<NcProgressBar class="energy-card__bar"
+				:value="consumedPercentage"
+				:error="overLimit" />
+			<div class="energy-card__forecast">
+				{{ t('tasks', 'Planned: {planned}/{limit}', { planned: formattedEnergyPlannedToday, limit: formattedDailyEnergy }) }}
+			</div>
+			<div class="energy-card__band">
+				{{ t('tasks', 'Healthy: {min}–{max}', healthyBandLabel) }}
+			</div>
+			<div v-if="weeklyAlert" class="energy-card__weekly-alert">
+				{{ weeklyAlertLabel }}
+			</div>
+		</RouterLink>
 	</li>
 </template>
 
 <script>
 import NcProgressBar from '../NcProgressBar.vue'
-import EnergyModal from './EnergyModal.vue'
 import { formatEnergy, getHealthyBand } from '../../utils/energy.js'
 import { getRecentEnergyTotal, shouldShowWeeklyAlert } from '../../utils/energyHistory.js'
 
@@ -56,18 +52,18 @@ import { subscribe, unsubscribe } from '@nextcloud/event-bus'
 import { translate as t } from '@nextcloud/l10n'
 import LightningBolt from 'vue-material-design-icons/LightningBoltOutline.vue'
 
+import { RouterLink } from 'vue-router'
 import { mapGetters } from 'vuex'
 
 export default {
 	name: 'EnergyCard',
 	components: {
-		EnergyModal,
 		NcProgressBar,
 		LightningBolt,
+		RouterLink,
 	},
 	data() {
 		return {
-			modalOpen: false,
 			weeklyAlert: null,
 		}
 	},
@@ -96,7 +92,7 @@ export default {
 			}
 		},
 		overLimit() {
-			return this.energyToday > this.dailyEnergy || this.energyPlannedToday > this.dailyEnergy
+			return (this.energyToday + this.energyPlannedToday) > this.dailyEnergy
 		},
 		consumedPercentage() {
 			return Math.min(100, Math.round(this.energyToday / this.dailyEnergy * 100))
@@ -170,6 +166,12 @@ export default {
 			color: var(--color-error);
 			font-weight: bold;
 		}
+	}
+
+	&__link {
+		display: block;
+		color: inherit;
+		text-decoration: none;
 	}
 
 	&__header {

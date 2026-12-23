@@ -15,7 +15,7 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { buildEnergyHistory, getCompletedEnergyForDate } from '../../../../src/utils/energyConsumption.js'
+import { buildEnergyHistory, getCompletedEnergyContributions, getCompletedEnergyForDate } from '../../../../src/utils/energyConsumption.js'
 
 import moment from '@nextcloud/moment'
 import { describe, expect, it } from 'vitest'
@@ -89,6 +89,46 @@ describe('utils/energyConsumption - getCompletedEnergyForDate', () => {
 		const result = getCompletedEnergyForDate(tasks, moment('2019-01-01T12:00:00'))
 		expect(result.tasks).toEqual([])
 		expect(result.consumed).toBe(0)
+	})
+})
+
+describe('utils/energyConsumption - getCompletedEnergyContributions', () => {
+	it('uses the rated parent as a single contribution', () => {
+		const child = completedOn('2019-01-01T10:00:00', 3, { uid: 'child', related: 'parent' })
+		const parent = completedOn('2019-01-01T11:00:00', 4, { uid: 'parent', subTasks: { child } })
+		const contributions = getCompletedEnergyContributions([parent, child], moment('2019-01-01T12:00:00'))
+		expect(contributions).toHaveLength(1)
+		expect(contributions[0].task.uid).toBe('parent')
+		expect(contributions[0].energy).toBe(4)
+	})
+
+	it('expands an unrated parent into the subtasks completed on that day', () => {
+		const child1 = completedOn('2019-01-01T10:00:00', 2, { uid: 'child1', related: 'parent' })
+		const child2 = completedOn('2019-01-01T11:00:00', 3, { uid: 'child2', related: 'parent' })
+		const parent = completedOn('2019-01-01T12:00:00', 0, { uid: 'parent', subTasks: { child1, child2 } })
+		const contributions = getCompletedEnergyContributions([parent, child1, child2], moment('2019-01-01T12:00:00'))
+		expect(contributions.map(item => [item.task.uid, item.energy])).toEqual([['child1', 2], ['child2', 3]])
+	})
+
+	it('keeps the contribution sum equal to the consumed energy of the day', () => {
+		const mondayChild = completedOn('2018-12-31T10:00:00', 3, { uid: 'mondayChild', related: 'parent' })
+		const tuesdayChild = completedOn('2019-01-01T10:00:00', 2, { uid: 'tuesdayChild', related: 'parent' })
+		const parent = completedOn('2019-01-01T11:00:00', 0, { uid: 'parent', subTasks: { mondayChild, tuesdayChild } })
+		const standalone = completedOn('2019-01-01T09:00:00', 4, { uid: 'standalone' })
+		const tasks = [parent, mondayChild, tuesdayChild, standalone]
+
+		const day = moment('2019-01-01T12:00:00')
+		const contributions = getCompletedEnergyContributions(tasks, day)
+		const sum = contributions.reduce((total, item) => total + item.energy, 0)
+		expect(sum).toBe(getCompletedEnergyForDate(tasks, day).consumed)
+		expect(contributions.map(item => item.task.uid)).toEqual(['tuesdayChild', 'standalone'])
+	})
+
+	it('ignores tasks without a rating or completed on another day', () => {
+		const unrated = completedOn('2019-01-01T10:00:00', 0, { uid: 'unrated' })
+		const older = completedOn('2018-12-30T10:00:00', 3, { uid: 'older' })
+		const open = createTask({ uid: 'open', energy: 4 })
+		expect(getCompletedEnergyContributions([unrated, older, open], moment('2019-01-01T12:00:00'))).toEqual([])
 	})
 })
 
