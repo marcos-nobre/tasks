@@ -194,7 +194,7 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 								:key="day.key"
 								class="energy-dashboard__forecast-day"
 								:class="{ 'energy-dashboard__forecast-day--over': day.over }">
-								<details>
+								<details v-if="day.items.length > 0">
 									<summary class="energy-dashboard__forecast-summary">
 										<span class="energy-dashboard__day-name">{{ day.label }}</span>
 										<span v-if="day.overdue" class="energy-dashboard__day-overdue">
@@ -202,10 +202,23 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 										</span>
 										<span class="energy-dashboard__day-tasks">{{ day.countLabel }}</span>
 										<strong class="energy-dashboard__day-energy">{{ day.energyLabel }}</strong>
+										<ChevronDown :size="18"
+											class="energy-dashboard__forecast-chevron"
+											aria-hidden="true" />
 									</summary>
-									<EnergyTaskList :items="day.items"
-										:empty-text="t('tasks', 'No tasks scheduled for this day')" />
+									<EnergyTaskList class="energy-dashboard__forecast-tasks"
+										:items="day.items"
+										:empty-text="t('tasks', 'No tasks scheduled for this day')"
+										@reschedule="openReschedule" />
 								</details>
+								<div v-else class="energy-dashboard__forecast-summary energy-dashboard__forecast-summary--static">
+									<span class="energy-dashboard__day-name">{{ day.label }}</span>
+									<span v-if="day.overdue" class="energy-dashboard__day-overdue">
+										{{ t('tasks', 'Overdue') }}
+									</span>
+									<span class="energy-dashboard__day-tasks">{{ day.countLabel }}</span>
+									<strong class="energy-dashboard__day-energy">{{ day.energyLabel }}</strong>
+								</div>
 							</li>
 						</ul>
 						<p v-else class="energy-dashboard__empty">
@@ -254,13 +267,15 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 						:icon="CalendarToday">
 						<EnergyTaskList :items="scheduledTodayItems"
 							:icon="CalendarToday"
-							:empty-text="t('tasks', 'No tasks scheduled for today')" />
+							:empty-text="t('tasks', 'No tasks scheduled for today')"
+							@reschedule="openReschedule" />
 					</EnergyWidgetCard>
 					<EnergyWidgetCard :title="fittingTasksTitle"
 						:icon="Target">
 						<EnergyTaskList :items="fittingTaskItems"
 							:icon="Target"
-							:empty-text="t('tasks', 'No open tasks fit in the remaining energy today')" />
+							:empty-text="t('tasks', 'No open tasks fit in the remaining energy today')"
+							@reschedule="openReschedule" />
 					</EnergyWidgetCard>
 				</div>
 
@@ -301,7 +316,8 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 							<EnergyTaskList :items="unratedOpenItems"
 								:icon="AlertCircleOutline"
 								icon-tone="warning"
-								:empty-text="t('tasks', 'No tasks scheduled for this day')" />
+								:empty-text="t('tasks', 'No tasks scheduled for this day')"
+								@reschedule="openReschedule" />
 						</template>
 					</EnergyWidgetCard>
 
@@ -313,8 +329,35 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 							@apply-suggestion="applyLimitSuggestion" />
 					</EnergyWidgetCard>
 				</div>
+
+				<div class="energy-dashboard__row energy-dashboard__row--full">
+					<EnergyGuideCard />
+				</div>
 			</template>
 		</div>
+
+		<NcModal v-if="rescheduleItem"
+			:name="t('tasks', 'Reschedule task')"
+			size="small"
+			@close="closeReschedule">
+			<form class="energy-dashboard__reschedule" @submit.prevent="saveReschedule">
+				<p class="energy-dashboard__reschedule-task">
+					{{ rescheduleItem.summary }}
+				</p>
+				<NcDateTimePickerNative id="energy-reschedule-date"
+					v-model="rescheduleDate"
+					type="date"
+					:label="t('tasks', 'New date')" />
+				<div class="energy-dashboard__reschedule-actions">
+					<NcButton type="button" @click="closeReschedule">
+						{{ t('tasks', 'Cancel') }}
+					</NcButton>
+					<NcButton type="submit" variant="primary">
+						{{ t('tasks', 'Save') }}
+					</NcButton>
+				</div>
+			</form>
+		</NcModal>
 	</div>
 </template>
 
@@ -322,6 +365,7 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 import EnergyBarChart from '../../components/EnergyDashboard/EnergyBarChart.vue'
 import EnergyDiagnostics from '../../components/EnergyDashboard/EnergyDiagnostics.vue'
 import EnergyDistribution from '../../components/EnergyDashboard/EnergyDistribution.vue'
+import EnergyGuideCard from '../../components/EnergyDashboard/EnergyGuideCard.vue'
 import EnergyLimitCard from '../../components/EnergyDashboard/EnergyLimitCard.vue'
 import EnergyMetricCard from '../../components/EnergyDashboard/EnergyMetricCard.vue'
 import EnergyTaskList from '../../components/EnergyDashboard/EnergyTaskList.vue'
@@ -350,7 +394,9 @@ import { getEffectiveEnergyForDay, getOpenEffectiveEnergy } from '../../utils/en
 
 import { translate as t, translatePlural as n } from '@nextcloud/l10n'
 import NcButton from '@nextcloud/vue/components/NcButton'
+import NcDateTimePickerNative from '@nextcloud/vue/components/NcDateTimePickerNative'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
+import NcModal from '@nextcloud/vue/components/NcModal'
 import NcProgressBar from '@nextcloud/vue/components/NcProgressBar'
 import { useIsDarkTheme } from '@nextcloud/vue/composables/useIsDarkTheme'
 
@@ -363,6 +409,7 @@ import CalendarToday from 'vue-material-design-icons/CalendarToday.vue'
 import CalendarWeek from 'vue-material-design-icons/CalendarWeek.vue'
 import ChartDonut from 'vue-material-design-icons/ChartDonut.vue'
 import CheckCircleOutline from 'vue-material-design-icons/CheckCircleOutline.vue'
+import ChevronDown from 'vue-material-design-icons/ChevronDown.vue'
 import ChevronLeft from 'vue-material-design-icons/ChevronLeft.vue'
 import ChevronRight from 'vue-material-design-icons/ChevronRight.vue'
 import FormatListBulleted from 'vue-material-design-icons/FormatListBulleted.vue'
@@ -386,15 +433,19 @@ export default {
 		EnergyBarChart,
 		EnergyDiagnostics,
 		EnergyDistribution,
+		EnergyGuideCard,
 		EnergyLimitCard,
 		EnergyMetricCard,
 		EnergyTaskList,
 		EnergyWidgetCard,
+		ChevronDown,
 		ChevronLeft,
 		ChevronRight,
 		LightningBolt,
 		NcButton,
+		NcDateTimePickerNative,
 		NcEmptyContent,
+		NcModal,
 		NcProgressBar,
 		RouterLink,
 	},
@@ -419,6 +470,13 @@ export default {
 			TagMultipleOutline,
 			Target,
 			TimerOutline,
+		}
+	},
+	data() {
+		return {
+			rescheduleItem: null,
+			rescheduleBase: null,
+			rescheduleDate: null,
 		}
 	},
 	computed: {
@@ -882,7 +940,9 @@ export default {
 		n,
 
 		...mapActions([
+			'setDue',
 			'setSetting',
+			'setStart',
 		]),
 
 		weekdayLabel(date) {
@@ -915,7 +975,53 @@ export default {
 				energy,
 				meta,
 				to,
+				task,
 			}
+		},
+
+		openReschedule(item) {
+			const task = item?.task
+			if (!task) {
+				return
+			}
+			const base = task.startMoment?.isValid?.()
+				? task.startMoment.clone()
+				: (task.dueMoment?.isValid?.() ? task.dueMoment.clone() : null)
+			if (!base) {
+				return
+			}
+			this.rescheduleItem = item
+			this.rescheduleBase = base
+			this.rescheduleDate = base.clone().startOf('day').toDate()
+		},
+
+		closeReschedule() {
+			this.rescheduleItem = null
+			this.rescheduleBase = null
+			this.rescheduleDate = null
+		},
+
+		async saveReschedule() {
+			const task = this.rescheduleItem?.task
+			if (!task || !this.rescheduleBase || !this.rescheduleDate) {
+				return
+			}
+			const selected = moment(this.rescheduleDate)
+			if (!selected.isValid()) {
+				return
+			}
+			const target = this.rescheduleBase.clone().set({
+				year: selected.year(),
+				month: selected.month(),
+				date: selected.date(),
+			})
+			const allDay = !!task.allDay
+			if (task.startMoment?.isValid?.()) {
+				await this.setStart({ task, start: target, allDay })
+			} else if (task.dueMoment?.isValid?.()) {
+				await this.setDue({ task, due: target, allDay })
+			}
+			this.closeReschedule()
 		},
 
 		relativeDay(task) {
@@ -1246,11 +1352,59 @@ $breakpoint-mobile: 640px;
 		gap: 8px;
 		padding: 8px 4px;
 		border-radius: 8px;
+		list-style: none;
 		cursor: pointer;
+
+		&::-webkit-details-marker {
+			display: none;
+		}
 
 		&:hover {
 			background-color: var(--color-background-hover);
 		}
+
+		&--static {
+			cursor: default;
+
+			&:hover {
+				background-color: transparent;
+			}
+		}
+	}
+
+	&__forecast-chevron {
+		flex: 0 0 auto;
+		color: var(--energy-text-muted);
+		transition: transform 0.15s ease;
+	}
+
+	&__forecast-day details[open] .energy-dashboard__forecast-chevron {
+		transform: rotate(180deg);
+	}
+
+	&__forecast-tasks {
+		margin-left: 16px;
+		margin-top: 2px;
+		margin-bottom: 8px;
+	}
+
+	&__reschedule {
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
+		padding: 16px;
+	}
+
+	&__reschedule-task {
+		margin: 0;
+		font-weight: 600;
+		overflow-wrap: anywhere;
+	}
+
+	&__reschedule-actions {
+		display: flex;
+		justify-content: flex-end;
+		gap: 8px;
 	}
 
 	&__day-name {

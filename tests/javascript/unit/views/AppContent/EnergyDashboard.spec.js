@@ -19,11 +19,14 @@ import EnergyDashboard from '../../../../../src/views/AppContent/EnergyDashboard
 import EnergyBarChart from '../../../../../src/components/EnergyDashboard/EnergyBarChart.vue'
 import EnergyDiagnostics from '../../../../../src/components/EnergyDashboard/EnergyDiagnostics.vue'
 import EnergyDistribution from '../../../../../src/components/EnergyDashboard/EnergyDistribution.vue'
+import EnergyGuideCard from '../../../../../src/components/EnergyDashboard/EnergyGuideCard.vue'
 import EnergyLimitCard from '../../../../../src/components/EnergyDashboard/EnergyLimitCard.vue'
 import EnergyMetricCard from '../../../../../src/components/EnergyDashboard/EnergyMetricCard.vue'
+import EnergyTaskList from '../../../../../src/components/EnergyDashboard/EnergyTaskList.vue'
 import EnergyWidgetCard from '../../../../../src/components/EnergyDashboard/EnergyWidgetCard.vue'
 import { formatEnergy } from '../../../../../src/utils/energy.js'
 
+import ChevronDown from 'vue-material-design-icons/ChevronDown.vue'
 import { shallowMount } from '@vue/test-utils'
 import moment from '@nextcloud/moment'
 import { createStore } from 'vuex'
@@ -50,6 +53,7 @@ const createTask = (overrides = {}) => ({
 	energyComplexity: overrides.energyComplexity || 0,
 	tags: overrides.tags || [],
 	subTasks: overrides.subTasks || {},
+	allDay: overrides.allDay || false,
 	calendar: overrides.calendar || { id: 'work', displayName: 'Work', color: '#111111' },
 	startMoment: overrides.startMoment || moment.invalid(),
 	dueMoment: overrides.dueMoment || moment.invalid(),
@@ -57,6 +61,8 @@ const createTask = (overrides = {}) => ({
 
 const createTestStore = (overrides = {}) => {
 	const setSetting = vi.fn()
+	const setStart = vi.fn()
+	const setDue = vi.fn()
 	const state = {
 		energyEnabled: true,
 		energyToday: 0,
@@ -91,10 +97,12 @@ const createTestStore = (overrides = {}) => {
 			getAllTasks: state => state.getAllTasks,
 		},
 		actions: {
+			setDue,
 			setSetting,
+			setStart,
 		},
 	})
-	return { store, setSetting }
+	return { store, setSetting, setStart, setDue }
 }
 
 const mountPage = ({ store, route = { query: {} } }) => {
@@ -256,6 +264,22 @@ describe('views/AppContent/EnergyDashboard.vue - forecast and diagnostics', () =
 		expect(diagnostics.props('items')[0].message).toContain('18/15')
 	})
 
+	it('shows a disclosure arrow and indented task list only for days with tasks', () => {
+		const taskA = createTask({ uid: 'a', summary: 'Day task' })
+		const days = Array.from({ length: 7 }, (_, index) => createDay(index))
+		days[0] = createDay(0, 4, [taskA])
+		const { store } = createTestStore({ energyPlannedByDay: days })
+		const { wrapper } = mountPage({ store })
+
+		expect(wrapper.findAll('.energy-dashboard__forecast-day details')).toHaveLength(1)
+		expect(wrapper.findAll('.energy-dashboard__forecast-summary--static')).toHaveLength(6)
+		expect(wrapper.findAllComponents(ChevronDown)).toHaveLength(1)
+		const forecastList = wrapper.findAllComponents(EnergyTaskList)
+			.find(list => list.props('items').some(item => item.summary === 'Day task'))
+		expect(forecastList).toBeDefined()
+		expect(forecastList.classes()).toContain('energy-dashboard__forecast-tasks')
+	})
+
 	it('includes the weekly high load alert when the history triggers it', () => {
 		const history = [
 			{ date: '2018-12-30', consumed: 14, completedCount: 2 },
@@ -365,6 +389,7 @@ describe('views/AppContent/EnergyDashboard.vue - layout and KPI cards', () => {
 		expect(wrapper.find('.energy-dashboard__row--split').exists()).toBe(true)
 		expect(wrapper.find('.energy-dashboard__row--halves').exists()).toBe(true)
 		expect(wrapper.findAll('.energy-dashboard__row--thirds')).toHaveLength(2)
+		expect(wrapper.findComponent(EnergyGuideCard).exists()).toBe(true)
 		const titles = wrapper.findAllComponents(EnergyWidgetCard).map(widget => widget.props('title'))
 		expect(titles).toEqual(expect.arrayContaining([
 			'Weekly summary',
@@ -418,6 +443,63 @@ describe('views/AppContent/EnergyDashboard.vue - layout and KPI cards', () => {
 		expect(wrapper.vm.todayKey).toBe('2019-01-01')
 		expect(wrapper.findAllComponents(EnergyBarChart)[0].props('selectedKey')).toBe('2019-01-01')
 		expect(wrapper.vm.weeklyTargetProgress).toBe(78)
+	})
+})
+
+describe('views/AppContent/EnergyDashboard.vue - reschedule tasks', () => {
+	it('reschedules a task with only a due date, preserving its time', async () => {
+		const task = createTask({ uid: 'dueTask', summary: 'Reschedule me', dueMoment: moment('2019-01-02T09:30:00') })
+		const { store, setDue, setStart } = createTestStore()
+		const { wrapper } = mountPage({ store })
+		const item = wrapper.vm.buildTaskItem(task, 2)
+		wrapper.vm.openReschedule(item)
+		expect(wrapper.vm.rescheduleItem).toMatchObject({ key: item.key, summary: item.summary })
+
+		wrapper.vm.rescheduleDate = new Date(2019, 0, 5)
+		await wrapper.vm.saveReschedule()
+
+		expect(setDue).toHaveBeenCalledTimes(1)
+		expect(setStart).not.toHaveBeenCalled()
+		const payload = setDue.mock.calls[0][1]
+		expect(payload.task.uid).toBe('dueTask')
+		expect(payload.due.format('YYYY-MM-DD')).toBe('2019-01-05')
+		expect(payload.due.format('HH:mm')).toBe('09:30')
+		expect(payload.allDay).toBe(false)
+		expect(wrapper.vm.rescheduleItem).toBe(null)
+	})
+
+	it('reschedules the start date when the task has a start, keeping its time and all-day flag', async () => {
+		const task = createTask({
+			uid: 'startTask',
+			summary: 'Start task',
+			startMoment: moment('2019-01-02T08:00:00'),
+			dueMoment: moment('2019-01-03T10:00:00'),
+			allDay: true,
+		})
+		const { store, setDue, setStart } = createTestStore()
+		const { wrapper } = mountPage({ store })
+		wrapper.vm.openReschedule(wrapper.vm.buildTaskItem(task, 2))
+		wrapper.vm.rescheduleDate = new Date(2019, 0, 7)
+		await wrapper.vm.saveReschedule()
+
+		expect(setStart).toHaveBeenCalledTimes(1)
+		expect(setDue).not.toHaveBeenCalled()
+		const payload = setStart.mock.calls[0][1]
+		expect(payload.start.format('YYYY-MM-DD')).toBe('2019-01-07')
+		expect(payload.start.format('HH:mm')).toBe('08:00')
+		expect(payload.allDay).toBe(true)
+	})
+
+	it('ignores tasks without dates and closes the dialog', () => {
+		const task = createTask({ uid: 'undated', summary: 'Undated' })
+		const { store } = createTestStore()
+		const { wrapper } = mountPage({ store })
+		wrapper.vm.openReschedule(wrapper.vm.buildTaskItem(task, 2))
+		expect(wrapper.vm.rescheduleItem).toBe(null)
+
+		wrapper.vm.rescheduleItem = { summary: 'Temporary', task }
+		wrapper.vm.closeReschedule()
+		expect(wrapper.vm.rescheduleItem).toBe(null)
 	})
 })
 
