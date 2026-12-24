@@ -467,6 +467,8 @@
     "Suggested daily limit: {limit} points (from {days} recorded days in the last {window} days)" : "Limite diário sugerido: {limit} pontos (a partir de {days} dias registrados nos últimos {window} dias)",
     "Not enough history to suggest a limit yet: {days} of {required} recorded days." : "Ainda não há histórico suficiente para sugerir um limite: {days} de {required} dias registrados.",
     "Energy dashboard" : "Dashboard de energia",
+    "Total this week" : "Total da semana",
+    "Overview of energy spent and planned for the week" : "Visão geral do gasto e do planejamento de energia da semana",
     "Previous week" : "Semana anterior",
     "Next week" : "Próxima semana",
     "Energy management is disabled" : "O gerenciamento de energia está desativado",
