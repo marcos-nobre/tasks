@@ -23,10 +23,12 @@ import { describe, expect, it } from 'vitest'
 const mountDistribution = (props) => shallowMount(EnergyDistribution, { props })
 
 describe('EnergyDashboard/EnergyDistribution.vue', () => {
-	it('renders a donut with the list colors and a textual legend', () => {
+	it('renders a donut with segments, center total and a textual legend', () => {
 		const wrapper = mountDistribution({
 			type: 'donut',
 			ariaLabel: 'Energy by list',
+			centerValue: '10',
+			centerLabel: 'Total this week',
 			items: [
 				{ key: 'work', label: 'Work', color: '#111111', value: 7, valueLabel: '7 points', percentage: 70, percentageLabel: '70%' },
 				{ key: 'home', label: 'Home', color: '#222222', value: 3, valueLabel: '3 points', percentage: 30, percentageLabel: '30%' },
@@ -34,15 +36,26 @@ describe('EnergyDashboard/EnergyDistribution.vue', () => {
 		})
 		const donut = wrapper.find('.energy-distribution__donut')
 		expect(donut.exists()).toBe(true)
+		expect(donut.attributes('role')).toBe('img')
 		expect(donut.attributes('aria-label')).toBe('Energy by list')
-		expect(donut.attributes('style')).toContain('conic-gradient')
-		expect(donut.attributes('style')).toContain('#111111 0% 70%')
+		expect(wrapper.find('.energy-distribution__ring').exists()).toBe(true)
+
+		const segments = wrapper.findAll('.energy-distribution__segment')
+		expect(segments).toHaveLength(2)
+		expect(segments[0].attributes('stroke-dasharray')).toBe('69.2 30.8')
+		expect(segments[1].attributes('stroke-dashoffset')).toBe('-70')
+		expect(segments[0].attributes('style')).toContain('#111111')
+		expect(segments[1].attributes('style')).toContain('#222222')
+
+		expect(wrapper.find('.energy-distribution__center-value').text()).toBe('10')
+		expect(wrapper.find('.energy-distribution__center-label').text()).toBe('Total this week')
 		expect(wrapper.findAll('.energy-distribution__item')).toHaveLength(2)
 		expect(wrapper.text()).toContain('Work')
 		expect(wrapper.text()).toContain('70%')
+		expect(wrapper.text()).toContain('7 points')
 	})
 
-	it('renders horizontal bars with widths from the percentages', () => {
+	it('renders horizontal bars with widths and palette colors', () => {
 		const wrapper = mountDistribution({
 			type: 'bars',
 			items: [
@@ -54,17 +67,26 @@ describe('EnergyDashboard/EnergyDistribution.vue', () => {
 		expect(bars).toHaveLength(2)
 		expect(bars[0].attributes('style')).toContain('width: 60%')
 		expect(bars[1].attributes('style')).toContain('width: 40%')
+		expect(bars[0].attributes('style')).toContain('--energy-series-1')
+		expect(bars[1].attributes('style')).toContain('--energy-series-2')
 		expect(wrapper.find('.energy-distribution__donut').exists()).toBe(false)
 	})
 
-	it('uses fallback colors and a neutral background without data', () => {
+	it('keeps a neutral ring without segments and no center when there is no data', () => {
 		const wrapper = mountDistribution({ type: 'donut', items: [] })
-		expect(wrapper.find('.energy-distribution__donut').attributes('style')).toContain('var(--color-background-dark)')
+		expect(wrapper.find('.energy-distribution__ring').exists()).toBe(true)
+		expect(wrapper.findAll('.energy-distribution__segment')).toHaveLength(0)
+		expect(wrapper.find('.energy-distribution__center').exists()).toBe(false)
+		expect(wrapper.find('.energy-distribution__legend').exists()).toBe(true)
+	})
 
-		const withItem = mountDistribution({
+	it('falls back to the series palette when an item has no color', () => {
+		const wrapper = mountDistribution({
 			type: 'donut',
 			items: [{ key: 'a', label: 'A', value: 1, valueLabel: '1 point', percentage: 100, percentageLabel: '100%' }],
 		})
-		expect(withItem.find('.energy-distribution__donut').attributes('style')).toContain('conic-gradient')
+		const segment = wrapper.find('.energy-distribution__segment')
+		expect(segment.attributes('style')).toContain('--energy-series-1')
+		expect(segment.attributes('stroke-dasharray')).toBe('100 0')
 	})
 })

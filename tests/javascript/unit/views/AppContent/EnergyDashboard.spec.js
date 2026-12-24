@@ -20,6 +20,8 @@ import EnergyBarChart from '../../../../../src/components/EnergyDashboard/Energy
 import EnergyDiagnostics from '../../../../../src/components/EnergyDashboard/EnergyDiagnostics.vue'
 import EnergyDistribution from '../../../../../src/components/EnergyDashboard/EnergyDistribution.vue'
 import EnergyLimitCard from '../../../../../src/components/EnergyDashboard/EnergyLimitCard.vue'
+import EnergyMetricCard from '../../../../../src/components/EnergyDashboard/EnergyMetricCard.vue'
+import EnergyWidgetCard from '../../../../../src/components/EnergyDashboard/EnergyWidgetCard.vue'
 import { formatEnergy } from '../../../../../src/utils/energy.js'
 
 import { shallowMount } from '@vue/test-utils'
@@ -111,6 +113,15 @@ const mountPage = ({ store, route = { query: {} } }) => {
 }
 
 describe('views/AppContent/EnergyDashboard.vue - states', () => {
+	it('renders the dashboard shell in the light theme by default', () => {
+		const { store } = createTestStore()
+		const { wrapper } = mountPage({ store })
+		expect(wrapper.classes()).toContain('energy-dashboard')
+		expect(wrapper.classes()).not.toContain('energy-dashboard--dark')
+		expect(wrapper.find('.energy-dashboard__inner').exists()).toBe(true)
+		expect(wrapper.find('.energy-dashboard__heading-icon').exists()).toBe(true)
+	})
+
 	it('explains how to enable the dashboard when energy is disabled', () => {
 		const { store } = createTestStore({ energyEnabled: false })
 		const { wrapper } = mountPage({ store })
@@ -280,6 +291,8 @@ describe('views/AppContent/EnergyDashboard.vue - distributions and patterns', ()
 			['home', 2],
 			['Uncategorized', 2],
 		])
+		expect(distributions[0].props('centerValue')).toBe(formatEnergy(6))
+		expect(distributions[0].props('centerLabel')).toBe('Total this week')
 	})
 
 	it('shows the effort patterns and the top tasks', () => {
@@ -301,6 +314,76 @@ describe('views/AppContent/EnergyDashboard.vue - distributions and patterns', ()
 		expect(wrapper.vm.unratedOpenItems).toHaveLength(1)
 		expect(wrapper.vm.unratedOpenItems[0].summary).toBe('Unrated task')
 		expect(wrapper.vm.unratedOpenItems[0].meta).toBe('No rating')
+	})
+})
+
+describe('views/AppContent/EnergyDashboard.vue - layout and KPI cards', () => {
+	const history = [
+		{ date: '2018-12-30', consumed: 12, completedCount: 2 },
+		{ date: '2018-12-31', consumed: 20, completedCount: 3 },
+		{ date: '2019-01-01', consumed: 15, completedCount: 2 },
+	]
+
+	it('groups the widgets in rows with multiple blocks per line', () => {
+		const { store } = createTestStore({ energyHistory: history })
+		const { wrapper } = mountPage({ store })
+		expect(wrapper.find('.energy-dashboard__row--kpis').exists()).toBe(true)
+		expect(wrapper.find('.energy-dashboard__row--split').exists()).toBe(true)
+		expect(wrapper.find('.energy-dashboard__row--halves').exists()).toBe(true)
+		expect(wrapper.findAll('.energy-dashboard__row--thirds')).toHaveLength(2)
+		const titles = wrapper.findAllComponents(EnergyWidgetCard).map(widget => widget.props('title'))
+		expect(titles).toEqual(expect.arrayContaining([
+			'Weekly summary',
+			'Last 4 weeks',
+			'Planned load for the next 7 days',
+			'Upcoming days',
+			'Energy by list',
+			'Energy by tag',
+			'Completed today',
+			'Scheduled for today',
+			'Effort patterns',
+			'Alerts and diagnostics',
+			'Daily energy',
+		]))
+	})
+
+	it('feeds the KPI cards with icons, sparkline and progress bars', () => {
+		const { store } = createTestStore({
+			energyHistory: history,
+			energyToday: 6,
+			energyPlannedToday: 12,
+			energyRemainingToday: 0,
+		})
+		const { wrapper } = mountPage({ store })
+		const cards = wrapper.findAllComponents(EnergyMetricCard)
+		const consumed = cards.find(card => card.props('label') === 'Consumed today')
+		expect(consumed.props('value')).toBe('6/15')
+		expect(consumed.props('icon')).toBeDefined()
+		expect(consumed.props('sparkline')).toEqual([12, 20, 15, 0, 0, 0, 0])
+		expect(consumed.props('tone')).toBe('default')
+
+		const planned = cards.find(card => card.props('label') === 'Planned for today')
+		expect(planned.props('progress')).toBe(80)
+		expect(planned.props('progressError')).toBe(false)
+
+		const remaining = cards.find(card => card.props('label') === 'Remaining today')
+		expect(remaining.props('progress')).toBe(0)
+
+		const committed = cards.find(card => card.props('label') === 'Committed today')
+		expect(committed.props('progress')).toBe(100)
+		expect(committed.props('progressError')).toBe(true)
+		expect(committed.props('tone')).toBe('error')
+	})
+
+	it('renders three compact effort cards and highlights chart periods', () => {
+		const { store } = createTestStore({ energyHistory: history })
+		const { wrapper } = mountPage({ store })
+		expect(wrapper.findAllComponents(EnergyMetricCard).filter(card => card.props('compact'))).toHaveLength(3)
+		expect(wrapper.vm.weeklySelectedKey).toBe('2019-01-01')
+		expect(wrapper.vm.trendSelectedKey).toBe('2018-12-30')
+		expect(wrapper.vm.todayKey).toBe('2019-01-01')
+		expect(wrapper.findAllComponents(EnergyBarChart)[0].props('selectedKey')).toBe('2019-01-01')
+		expect(wrapper.vm.weeklyTargetProgress).toBe(78)
 	})
 })
 

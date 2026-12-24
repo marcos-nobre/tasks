@@ -22,7 +22,10 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 			:key="item.key"
 			class="energy-diagnostics__item"
 			:class="`energy-diagnostics__item--${item.tone || 'warning'}`">
-			{{ item.message }}
+			<span class="energy-diagnostics__icon" aria-hidden="true">
+				<component :is="iconFor(item)" :size="18" />
+			</span>
+			<span class="energy-diagnostics__message">{{ item.message }}</span>
 		</li>
 	</ul>
 	<p v-else class="energy-diagnostics__empty">
@@ -31,8 +34,17 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 </template>
 
 <script>
+import AlertCircleOutline from 'vue-material-design-icons/AlertCircleOutline.vue'
+import AlertOutline from 'vue-material-design-icons/AlertOutline.vue'
+import InformationOutline from 'vue-material-design-icons/InformationOutline.vue'
+
 export default {
 	name: 'EnergyDiagnostics',
+	components: {
+		AlertCircleOutline,
+		AlertOutline,
+		InformationOutline,
+	},
 	props: {
 		items: {
 			type: Array,
@@ -41,6 +53,18 @@ export default {
 		emptyText: {
 			type: String,
 			default: '',
+		},
+	},
+	methods: {
+		iconFor(item) {
+			switch (item.tone) {
+			case 'error':
+				return AlertCircleOutline
+			case 'info':
+				return InformationOutline
+			default:
+				return AlertOutline
+			}
 		},
 	},
 }
@@ -53,26 +77,54 @@ export default {
 	padding: 0;
 
 	&__item {
-		padding: 8px 12px;
-		border-radius: var(--border-radius);
-		background-color: var(--color-background-dark);
-		border-left: 3px solid var(--color-warning, var(--color-error));
+		display: flex;
+		align-items: flex-start;
+		gap: 10px;
+		padding: 10px 12px;
+		border-radius: 10px;
+		background-color: var(--energy-warning-soft, var(--color-background-dark));
 
 		& + & {
-			margin-top: 6px;
+			margin-top: 8px;
 		}
 
 		&--error {
-			border-left-color: var(--color-error);
+			background-color: var(--energy-error-soft, var(--color-background-dark));
+
+			.energy-diagnostics__icon {
+				color: var(--energy-error-ink, var(--color-error));
+			}
+		}
+
+		&--warning .energy-diagnostics__icon {
+			color: var(--energy-warning-ink, var(--color-warning));
 		}
 
 		&--info {
-			border-left-color: var(--color-primary-element);
+			background-color: var(--energy-primary-soft, var(--color-background-dark));
+
+			.energy-diagnostics__icon {
+				color: var(--energy-icon-color, var(--color-primary-element));
+			}
 		}
 	}
 
+	&__icon {
+		flex: 0 0 auto;
+		display: inline-flex;
+		margin-top: 1px;
+	}
+
+	&__message {
+		min-width: 0;
+		font-size: 0.86rem;
+		line-height: 1.35;
+		color: var(--color-main-text);
+		overflow-wrap: anywhere;
+	}
+
 	&__empty {
-		color: var(--color-text-lighter);
+		color: var(--energy-text-muted, var(--color-text-maxcontrast));
 		margin: 4px 0;
 	}
 }

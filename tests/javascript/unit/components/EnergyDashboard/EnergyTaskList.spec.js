@@ -68,4 +68,16 @@ describe('EnergyDashboard/EnergyTaskList.vue', () => {
 		expect(wrapper.find('.energy-task-list').exists()).toBe(false)
 		expect(wrapper.find('.energy-task-list__empty').text()).toBe('No tasks completed today')
 	})
+
+	it('renders an optional row icon with its tone', () => {
+		const wrapper = mountList({
+			items: [{ key: 'done', summary: 'Done task', energy: 2, meta: null, to: null }],
+			icon: { template: '<span class="row-icon" />' },
+			iconTone: 'success',
+		})
+		const icon = wrapper.find('.energy-task-list__icon')
+		expect(icon.exists()).toBe(true)
+		expect(icon.classes()).toContain('energy-task-list__icon--success')
+		expect(icon.attributes('aria-hidden')).toBe('true')
+	})
 })

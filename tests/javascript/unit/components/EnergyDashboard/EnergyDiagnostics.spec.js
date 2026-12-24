@@ -35,6 +35,8 @@ describe('EnergyDashboard/EnergyDiagnostics.vue', () => {
 		expect(items).toHaveLength(2)
 		expect(items[0].classes()).toContain('energy-diagnostics__item--error')
 		expect(items[1].text()).toContain('There are overdue tasks')
+		expect(items[0].find('.energy-diagnostics__icon').attributes('aria-hidden')).toBe('true')
+		expect(items[1].find('.energy-diagnostics__message').text()).toBe('There are overdue tasks')
 	})
 
 	it('shows the empty text when there are no alerts', () => {
