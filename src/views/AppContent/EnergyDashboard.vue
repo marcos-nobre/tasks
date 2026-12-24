@@ -976,6 +976,8 @@ $breakpoint-mobile: 640px;
 	--energy-series-6: #0082c9;
 	--energy-series-7: #7a7a7a;
 	--energy-series-8: #4a9bd1;
+	--energy-segment-mix: 88%;
+	--energy-segment-tint: #000000;
 
 	@supports (color: color-mix(in srgb, red 50%, blue)) {
 		--energy-card-border: color-mix(in srgb, var(--color-border) 65%, var(--color-main-text) 18%);
@@ -994,6 +996,8 @@ $breakpoint-mobile: 640px;
 		--energy-series-6: #6cb6ff;
 		--energy-series-7: #b3b3b3;
 		--energy-series-8: #8cc7ea;
+		--energy-segment-mix: 78%;
+		--energy-segment-tint: #ffffff;
 
 		@supports (color: color-mix(in srgb, red 50%, blue)) {
 			--energy-card-border: color-mix(in srgb, var(--color-border) 55%, var(--color-main-text) 30%);

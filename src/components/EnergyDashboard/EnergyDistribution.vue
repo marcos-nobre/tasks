@@ -313,13 +313,13 @@ export default {
 }
 
 @supports (color: color-mix(in srgb, red 50%, blue)) {
-	.energy-dashboard--dark .energy-distribution__segment {
-		stroke: color-mix(in srgb, var(--segment-color) 78%, white);
+	.energy-distribution__segment {
+		stroke: color-mix(in srgb, var(--segment-color) var(--energy-segment-mix, 88%), var(--energy-segment-tint, #000000));
 	}
 
-	.energy-dashboard--dark .energy-distribution__swatch,
-	.energy-dashboard--dark .energy-distribution__bar {
-		background-color: color-mix(in srgb, var(--segment-color) 78%, white);
+	.energy-distribution__swatch,
+	.energy-distribution__bar {
+		background-color: color-mix(in srgb, var(--segment-color) var(--energy-segment-mix, 88%), var(--energy-segment-tint, #000000));
 	}
 }
 </style>
