@@ -28,17 +28,22 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 			</NcButton>
 		</form>
 		<div v-if="hasSuggestion" class="energy-limit-card__suggestion">
-			<p class="energy-limit-card__suggestion-label">
-				{{ suggestionLabel }}
-			</p>
-			<p class="energy-limit-card__hint">
-				{{ t('tasks', 'Suggestion based on the 75th percentile of the recorded daily consumption. It is only applied when you confirm.') }}
-			</p>
-			<NcButton v-if="canApply"
-				variant="secondary"
-				@click="$emit('applySuggestion', suggestion.suggestion)">
-				{{ t('tasks', 'Use suggestion') }}
-			</NcButton>
+			<span class="energy-limit-card__suggestion-icon" aria-hidden="true">
+				<LightbulbOutline :size="18" />
+			</span>
+			<div class="energy-limit-card__suggestion-body">
+				<p class="energy-limit-card__suggestion-label">
+					{{ suggestionLabel }}
+				</p>
+				<p class="energy-limit-card__hint">
+					{{ t('tasks', 'Suggestion based on the 75th percentile of the recorded daily consumption. It is only applied when you confirm.') }}
+				</p>
+				<NcButton v-if="canApply"
+					variant="secondary"
+					@click="$emit('applySuggestion', suggestion.suggestion)">
+					{{ t('tasks', 'Use suggestion') }}
+				</NcButton>
+			</div>
 		</div>
 		<p v-else-if="suggestion" class="energy-limit-card__hint">
 			{{ notEnoughDataLabel }}
@@ -51,11 +56,14 @@ import { translate as t } from '@nextcloud/l10n'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 
+import LightbulbOutline from 'vue-material-design-icons/LightbulbOutline.vue'
+
 import { formatEnergy } from '../../utils/energy.js'
 
 export default {
 	name: 'EnergyLimitCard',
 	components: {
+		LightbulbOutline,
 		NcButton,
 		NcTextField,
 	},
@@ -120,26 +128,57 @@ export default {
 
 	&__form {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: flex-end;
 		gap: 12px;
+
+		:deep(.input-field) {
+			margin-block-start: 0;
+		}
+
+		> :first-child {
+			flex: 1 1 150px;
+			min-width: 0;
+		}
 	}
 
 	&__suggestion {
 		display: flex;
+		align-items: flex-start;
+		gap: 10px;
+		padding: 12px;
+		border-radius: 10px;
+		background-color: var(--energy-primary-soft, var(--color-background-dark));
+	}
+
+	&__suggestion-icon {
+		flex: 0 0 auto;
+		display: inline-flex;
+		margin-top: 1px;
+		color: var(--energy-icon-color, var(--color-primary-element));
+	}
+
+	&__suggestion-body {
+		display: flex;
 		flex-direction: column;
 		align-items: flex-start;
 		gap: 6px;
+		min-width: 0;
 	}
 
 	&__suggestion-label {
 		margin: 0;
-		font-weight: bold;
+		font-size: 0.86rem;
+		font-weight: 600;
+		line-height: 1.35;
+		color: var(--color-main-text);
 	}
 
 	&__hint {
 		margin: 0;
-		color: var(--color-text-lighter);
-		font-size: 0.9em;
+		color: var(--energy-text-muted, var(--color-text-maxcontrast));
+		font-size: 0.78rem;
+		line-height: 1.35;
 	}
 }
 </style>

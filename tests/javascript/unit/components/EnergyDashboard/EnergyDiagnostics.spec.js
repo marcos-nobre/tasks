@@ -35,11 +35,19 @@ describe('EnergyDashboard/EnergyDiagnostics.vue', () => {
 		expect(items).toHaveLength(2)
 		expect(items[0].classes()).toContain('energy-diagnostics__item--error')
 		expect(items[1].text()).toContain('There are overdue tasks')
+		expect(items[0].find('.energy-diagnostics__icon').attributes('aria-hidden')).toBe('true')
+		expect(items[1].find('.energy-diagnostics__message').text()).toBe('There are overdue tasks')
 	})
 
 	it('shows the empty text when there are no alerts', () => {
 		const wrapper = mountDiagnostics({ items: [], emptyText: 'Nothing needs attention right now' })
 		expect(wrapper.find('.energy-diagnostics').exists()).toBe(false)
 		expect(wrapper.find('.energy-diagnostics__empty').text()).toBe('Nothing needs attention right now')
+	})
+
+	it('renders nothing when there are no alerts and no empty text is provided', () => {
+		const wrapper = mountDiagnostics({ items: [], emptyText: '' })
+		expect(wrapper.find('.energy-diagnostics').exists()).toBe(false)
+		expect(wrapper.find('.energy-diagnostics__empty').exists()).toBe(false)
 	})
 })

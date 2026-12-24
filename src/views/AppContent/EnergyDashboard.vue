@@ -17,223 +17,347 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 -->
 
 <template>
-	<div class="energy-dashboard reactive">
-		<header class="energy-dashboard__header">
-			<div class="energy-dashboard__heading">
-				<LightningBolt :size="24" />
-				<h1>{{ t('tasks', 'Energy dashboard') }}</h1>
-			</div>
-			<div v-if="energyEnabled" class="energy-dashboard__week-nav">
-				<NcButton variant="tertiary"
-					:disabled="!canGoPrevious"
-					:aria-label="t('tasks', 'Previous week')"
-					@click="goToPreviousWeek">
-					<template #icon>
-						<ChevronLeft :size="20" />
-					</template>
-				</NcButton>
-				<span class="energy-dashboard__week-label">{{ weekRangeLabel }}</span>
-				<NcButton variant="tertiary"
-					:disabled="!canGoNext"
-					:aria-label="t('tasks', 'Next week')"
-					@click="goToNextWeek">
-					<template #icon>
-						<ChevronRight :size="20" />
-					</template>
-				</NcButton>
-			</div>
-		</header>
+	<div class="energy-dashboard reactive" :class="{ 'energy-dashboard--dark': isDarkTheme }">
+		<div class="energy-dashboard__inner">
+			<header class="energy-dashboard__header">
+				<div class="energy-dashboard__heading">
+					<span class="energy-dashboard__heading-icon" aria-hidden="true">
+						<LightningBolt :size="24" />
+					</span>
+					<div class="energy-dashboard__heading-text">
+						<h1>{{ t('tasks', 'Energy dashboard') }}</h1>
+						<p class="energy-dashboard__subtitle">
+							{{ t('tasks', 'Overview of energy spent and planned for the week') }}
+						</p>
+					</div>
+				</div>
+				<div v-if="energyEnabled" class="energy-dashboard__week-nav">
+					<NcButton variant="tertiary"
+						:disabled="!canGoPrevious"
+						:aria-label="t('tasks', 'Previous week')"
+						@click="goToPreviousWeek">
+						<template #icon>
+							<ChevronLeft :size="20" />
+						</template>
+					</NcButton>
+					<span class="energy-dashboard__week-label">{{ weekRangeLabel }}</span>
+					<NcButton variant="tertiary"
+						:disabled="!canGoNext"
+						:aria-label="t('tasks', 'Next week')"
+						@click="goToNextWeek">
+						<template #icon>
+							<ChevronRight :size="20" />
+						</template>
+					</NcButton>
+				</div>
+			</header>
 
-		<NcEmptyContent v-if="!energyEnabled"
-			:name="t('tasks', 'Energy management is disabled')"
-			:description="t('tasks', 'Enable energy management in the Tasks settings to see the dashboard.')">
-			<template #icon>
-				<LightningBolt :size="48" />
-			</template>
-			<template #action>
-				<RouterLink :to="{ name: 'settings' }" class="energy-dashboard__settings-link">
-					{{ t('tasks', 'Open settings') }}
-				</RouterLink>
-			</template>
-		</NcEmptyContent>
+			<NcEmptyContent v-if="!energyEnabled"
+				:name="t('tasks', 'Energy management is disabled')"
+				:description="t('tasks', 'Enable energy management in the Tasks settings to see the dashboard.')">
+				<template #icon>
+					<LightningBolt :size="48" />
+				</template>
+				<template #action>
+					<RouterLink :to="{ name: 'settings' }" class="energy-dashboard__settings-link">
+						{{ t('tasks', 'Open settings') }}
+					</RouterLink>
+				</template>
+			</NcEmptyContent>
 
-		<template v-else>
-			<section class="energy-dashboard__section">
-				<h2>{{ t('tasks', 'Today') }}</h2>
-				<div class="energy-dashboard__cards">
+			<template v-else>
+				<h2 class="energy-dashboard__row-title">
+					{{ t('tasks', 'Today') }}
+				</h2>
+				<div class="energy-dashboard__row energy-dashboard__row--kpis">
 					<EnergyMetricCard :label="t('tasks', 'Consumed today')"
 						:value="todayConsumedLabel"
 						:hint="healthyRangeText"
-						:tone="todayTone" />
+						:tone="todayTone"
+						:icon="LightningBolt"
+						:sparkline="weekSparkline" />
 					<EnergyMetricCard :label="t('tasks', 'Planned for today')"
 						:value="todayPlannedLabel"
-						:hint="dailyLimitLabel" />
+						:hint="dailyLimitLabel"
+						:icon="CalendarClock"
+						:progress="todayPlannedProgress"
+						:progress-error="energyPlannedToday > dailyEnergy"
+						:progress-label="dailyLimitLabel" />
 					<EnergyMetricCard :label="t('tasks', 'Remaining today')"
-						:value="remainingLabel" />
+						:value="remainingLabel"
+						:hint="dailyLimitLabel"
+						:icon="BatteryCharging"
+						:progress="todayRemainingProgress"
+						:progress-label="dailyLimitLabel" />
 					<EnergyMetricCard :label="t('tasks', 'Committed today')"
 						:value="committedLabel"
 						:hint="dailyLimitLabel"
-						:tone="committedTone" />
+						:tone="committedTone"
+						:icon="Target"
+						:progress="todayCommittedProgress"
+						:progress-error="committedTotal > dailyEnergy"
+						:progress-label="dailyLimitLabel" />
 				</div>
-			</section>
 
-			<section class="energy-dashboard__section">
-				<h2>{{ t('tasks', 'Weekly summary') }}</h2>
-				<div v-if="!historyReady" class="energy-dashboard__status">
-					<p>{{ historyStatusMessage }}</p>
-					<NcButton v-if="energyHistoryStatus === 'error' || energyHistoryStatus === 'idle'"
-						variant="secondary"
-						@click="reloadHistory">
-						{{ t('tasks', 'Retry') }}
-					</NcButton>
+				<div class="energy-dashboard__row"
+					:class="historyReady ? 'energy-dashboard__row--split' : 'energy-dashboard__row--full'">
+					<EnergyWidgetCard :title="t('tasks', 'Weekly summary')"
+						:subtitle="t('tasks', 'Daily energy consumed in the selected week')"
+						:icon="CalendarWeek">
+						<div v-if="!historyReady" class="energy-dashboard__status">
+							<p>{{ historyStatusMessage }}</p>
+							<NcButton v-if="energyHistoryStatus === 'error' || energyHistoryStatus === 'idle'"
+								variant="secondary"
+								@click="reloadHistory">
+								{{ t('tasks', 'Retry') }}
+							</NcButton>
+						</div>
+						<template v-else>
+							<div v-if="weekSummary.trackedDays > 0" class="energy-dashboard__weekly">
+								<div class="energy-dashboard__weekly-head">
+									<p class="energy-dashboard__weekly-total">
+										<span class="energy-dashboard__summary-label">{{ t('tasks', 'Weekly total') }}: </span>
+										<strong>{{ weeklyTotalValueLabel }}</strong>
+									</p>
+									<NcProgressBar class="energy-dashboard__weekly-progress"
+										:value="weeklyTargetProgress"
+										:error="weekSummary.total > weeklyTarget"
+										:aria-label="weeklyTotalLabel"
+										size="medium" />
+								</div>
+								<EnergyBarChart :items="weeklyChartItems"
+									:limit="dailyEnergy"
+									:limit-label="dailyLimitLabel"
+									:selected-key="weeklySelectedKey"
+									:aria-label="t('tasks', 'Daily energy consumed in the selected week')" />
+								<p class="energy-dashboard__weekly-average">
+									<span class="energy-dashboard__summary-label">{{ t('tasks', 'Daily average') }}: </span>
+									<strong>{{ weeklyAverageValueLabel }}</strong>
+									<span v-if="weeklyAverageHint" class="energy-dashboard__hint">{{ weeklyAverageHint }}</span>
+								</p>
+								<p v-if="weeklyTrend" class="energy-dashboard__weekly-trend">
+									<span class="energy-dashboard__summary-label">{{ weeklyTrend.label }}: </span>
+									<strong>{{ weeklyTrend.value }}</strong>
+								</p>
+								<p class="energy-dashboard__weekly-message">
+									{{ weeklyMessage }}
+								</p>
+							</div>
+							<p v-else class="energy-dashboard__empty">
+								{{ noHistoryWeekMessage }}
+							</p>
+							<p v-if="weekSummary.partial" class="energy-dashboard__hint">
+								{{ t('tasks', 'This week is partially outside the loaded history period') }}
+							</p>
+						</template>
+					</EnergyWidgetCard>
+
+					<EnergyWidgetCard v-if="historyReady"
+						:title="t('tasks', 'Last 4 weeks')"
+						:subtitle="t('tasks', 'Weekly totals of the last 4 weeks')"
+						:icon="History">
+						<template v-if="hasTrendWeeks">
+							<EnergyBarChart :items="trendChartItems"
+								:limit="weeklyTarget"
+								:selected-key="trendSelectedKey"
+								:aria-label="t('tasks', 'Weekly totals of the last 4 weeks')" />
+							<p class="energy-dashboard__chart-caption">
+								<span class="energy-dashboard__summary-label">{{ t('tasks', 'Weekly target') }}: </span>
+								<strong>{{ weeklyTargetValueLabel }}</strong>
+							</p>
+						</template>
+						<p v-else class="energy-dashboard__empty">
+							{{ t('tasks', 'No energy history recorded yet') }}
+						</p>
+					</EnergyWidgetCard>
 				</div>
-				<template v-else>
-					<div v-if="weekSummary.trackedDays > 0" class="energy-dashboard__weekly">
-						<EnergyBarChart :items="weeklyChartItems"
+
+				<div class="energy-dashboard__row energy-dashboard__row--split">
+					<EnergyWidgetCard :title="t('tasks', 'Planned load for the next 7 days')"
+						:subtitle="t('tasks', 'Based on the open tasks scheduled for each day. Days without tasks show zero.')"
+						:icon="CalendarRange">
+						<EnergyBarChart v-if="hasUpcomingEnergy"
+							:items="forecastChartItems"
 							:limit="dailyEnergy"
 							:limit-label="dailyLimitLabel"
-							:aria-label="t('tasks', 'Daily energy consumed in the selected week')" />
-						<p class="energy-dashboard__weekly-total">
-							{{ weeklyTotalLabel }}
+							:selected-key="todayKey"
+							:aria-label="t('tasks', 'Planned energy for the next 7 days')" />
+						<p v-else class="energy-dashboard__empty">
+							{{ t('tasks', 'No tasks planned for the next 7 days') }}
 						</p>
-						<p class="energy-dashboard__weekly-average">
-							{{ weeklyAverageLabel }}
-							<span v-if="weeklyAverageHint" class="energy-dashboard__hint">{{ weeklyAverageHint }}</span>
-						</p>
-						<p v-if="weeklyTrendLabel" class="energy-dashboard__weekly-trend">
-							{{ weeklyTrendLabel }}
-						</p>
-						<p class="energy-dashboard__weekly-message">
-							{{ weeklyMessage }}
-						</p>
-					</div>
-					<p v-else class="energy-dashboard__empty">
-						{{ noHistoryWeekMessage }}
-					</p>
-					<p v-if="weekSummary.partial" class="energy-dashboard__hint">
-						{{ t('tasks', 'This week is partially outside the loaded history period') }}
-					</p>
-					<div v-if="hasTrendWeeks" class="energy-dashboard__trend">
-						<h3>{{ t('tasks', 'Last 4 weeks') }}</h3>
-						<EnergyBarChart :items="trendChartItems"
-							:limit="weeklyTarget"
-							:limit-label="weeklyTargetLabel"
-							:aria-label="t('tasks', 'Weekly totals of the last 4 weeks')" />
-					</div>
-				</template>
-			</section>
+					</EnergyWidgetCard>
 
-			<section class="energy-dashboard__section">
-				<h2>{{ t('tasks', 'Planned load for the next 7 days') }}</h2>
-				<p class="energy-dashboard__hint">
-					{{ t('tasks', 'Based on the open tasks scheduled for each day. Days without tasks show zero.') }}
-				</p>
-				<EnergyBarChart v-if="hasUpcomingEnergy"
-					:items="forecastChartItems"
-					:limit="dailyEnergy"
-					:limit-label="dailyLimitLabel"
-					:aria-label="t('tasks', 'Planned energy for the next 7 days')" />
-				<p v-else class="energy-dashboard__empty">
-					{{ t('tasks', 'No tasks planned for the next 7 days') }}
-				</p>
-				<ul v-if="hasUpcomingEnergy" class="energy-dashboard__forecast-days">
-					<li v-for="day in forecastDays"
-						:key="day.key"
-						class="energy-dashboard__forecast-day"
-						:class="{ 'energy-dashboard__forecast-day--over': day.over }">
-						<details>
-							<summary class="energy-dashboard__forecast-summary">
-								<span class="energy-dashboard__day-name">{{ day.label }}</span>
-								<span v-if="day.overdue" class="energy-dashboard__day-overdue">
-									{{ t('tasks', 'Overdue') }}
-								</span>
-								<span class="energy-dashboard__day-tasks">{{ day.countLabel }}</span>
-								<strong class="energy-dashboard__day-energy">{{ day.energyLabel }}</strong>
-							</summary>
-							<EnergyTaskList :items="day.items"
-								:empty-text="t('tasks', 'No tasks scheduled for this day')" />
-						</details>
-					</li>
-				</ul>
-			</section>
-
-			<section class="energy-dashboard__section">
-				<h2>{{ t('tasks', 'Completed today') }}</h2>
-				<EnergyTaskList :items="completedTodayItems"
-					:empty-text="t('tasks', 'No tasks completed today')" />
-				<h3>{{ t('tasks', 'Scheduled for today') }}</h3>
-				<EnergyTaskList :items="scheduledTodayItems"
-					:empty-text="t('tasks', 'No tasks scheduled for today')" />
-				<h3>{{ fittingTasksTitle }}</h3>
-				<EnergyTaskList :items="fittingTaskItems"
-					:empty-text="t('tasks', 'No open tasks fit in the remaining energy today')" />
-			</section>
-
-			<section class="energy-dashboard__section">
-				<h2>{{ t('tasks', 'Where the energy went') }}</h2>
-				<div v-if="!historyReady" class="energy-dashboard__status">
-					<p>{{ historyStatusMessage }}</p>
+					<EnergyWidgetCard :title="t('tasks', 'Upcoming days')"
+						:icon="FormatListBulleted">
+						<ul v-if="hasUpcomingEnergy" class="energy-dashboard__forecast-days">
+							<li v-for="day in forecastDays"
+								:key="day.key"
+								class="energy-dashboard__forecast-day"
+								:class="{ 'energy-dashboard__forecast-day--over': day.over }">
+								<details v-if="day.items.length > 0">
+									<summary class="energy-dashboard__forecast-summary">
+										<span class="energy-dashboard__day-name">{{ day.label }}</span>
+										<span v-if="day.overdue" class="energy-dashboard__day-overdue">
+											{{ t('tasks', 'Overdue') }}
+										</span>
+										<span class="energy-dashboard__day-tasks">{{ day.countLabel }}</span>
+										<strong class="energy-dashboard__day-energy">{{ day.energyLabel }}</strong>
+										<ChevronDown :size="18"
+											class="energy-dashboard__forecast-chevron"
+											aria-hidden="true" />
+									</summary>
+									<EnergyTaskList class="energy-dashboard__forecast-tasks"
+										:items="day.items"
+										:empty-text="t('tasks', 'No tasks scheduled for this day')"
+										@reschedule="openReschedule" />
+								</details>
+								<div v-else class="energy-dashboard__forecast-summary energy-dashboard__forecast-summary--static">
+									<span class="energy-dashboard__day-name">{{ day.label }}</span>
+									<span v-if="day.overdue" class="energy-dashboard__day-overdue">
+										{{ t('tasks', 'Overdue') }}
+									</span>
+									<span class="energy-dashboard__day-tasks">{{ day.countLabel }}</span>
+									<strong class="energy-dashboard__day-energy">{{ day.energyLabel }}</strong>
+								</div>
+							</li>
+						</ul>
+						<p v-else class="energy-dashboard__empty">
+							{{ t('tasks', 'No tasks planned for the next 7 days') }}
+						</p>
+					</EnergyWidgetCard>
 				</div>
-				<template v-else>
-					<div class="energy-dashboard__distribution-grid">
-						<div class="energy-dashboard__distribution">
-							<h3>{{ t('tasks', 'Energy by list') }}</h3>
-							<EnergyDistribution v-if="listDistributionItems.length"
-								type="donut"
-								:items="listDistributionItems"
-								:aria-label="t('tasks', 'Energy consumed by list in the selected week')" />
-							<p v-else class="energy-dashboard__empty">
-								{{ t('tasks', 'No completed energy recorded in this week') }}
-							</p>
-						</div>
-						<div class="energy-dashboard__distribution">
-							<h3>{{ t('tasks', 'Energy by tag') }}</h3>
-							<EnergyDistribution v-if="tagDistributionItems.length"
-								type="bars"
-								:items="tagDistributionItems"
-								:aria-label="t('tasks', 'Energy consumed by tag in the selected week')" />
-							<p v-else class="energy-dashboard__empty">
-								{{ t('tasks', 'No completed energy recorded in this week') }}
-							</p>
-						</div>
-					</div>
-				</template>
-			</section>
 
-			<section class="energy-dashboard__section">
-				<h2>{{ t('tasks', 'Effort patterns') }}</h2>
-				<div class="energy-dashboard__cards">
-					<EnergyMetricCard :label="t('tasks', 'Average duration')"
-						:value="averageDurationLabel" />
-					<EnergyMetricCard :label="t('tasks', 'Average complexity')"
-						:value="averageComplexityLabel" />
-					<EnergyMetricCard :label="t('tasks', 'Busiest day')"
-						:value="busiestDayLabel" />
+				<div v-if="historyReady" class="energy-dashboard__row energy-dashboard__row--halves">
+					<EnergyWidgetCard :title="t('tasks', 'Energy by list')"
+						:subtitle="t('tasks', 'Energy consumed by list in the selected week')"
+						:icon="ChartDonut">
+						<EnergyDistribution v-if="listDistributionItems.length"
+							type="donut"
+							:items="listDistributionItems"
+							:center-value="distributionTotalLabel"
+							:center-label="t('tasks', 'Total this week')"
+							:aria-label="t('tasks', 'Energy consumed by list in the selected week')" />
+						<p v-else class="energy-dashboard__empty">
+							{{ t('tasks', 'No completed energy recorded in this week') }}
+						</p>
+					</EnergyWidgetCard>
+					<EnergyWidgetCard :title="t('tasks', 'Energy by tag')"
+						:subtitle="t('tasks', 'Energy consumed by tag in the selected week')"
+						:icon="TagMultipleOutline">
+						<EnergyDistribution v-if="tagDistributionItems.length"
+							type="bars"
+							:items="tagDistributionItems"
+							:aria-label="t('tasks', 'Energy consumed by tag in the selected week')" />
+						<p v-else class="energy-dashboard__empty">
+							{{ t('tasks', 'No completed energy recorded in this week') }}
+						</p>
+					</EnergyWidgetCard>
 				</div>
-				<h3>{{ t('tasks', 'Tasks that used the most energy') }}</h3>
-				<EnergyTaskList :items="topTaskItems"
-					:empty-text="t('tasks', 'No completed energy recorded in this week')" />
-			</section>
 
-			<section class="energy-dashboard__section">
-				<h2>{{ t('tasks', 'Alerts and diagnostics') }}</h2>
-				<EnergyDiagnostics :items="diagnosticItems"
-					:empty-text="t('tasks', 'Nothing needs attention right now')" />
-				<template v-if="unratedOpenItems.length">
-					<h3>{{ t('tasks', 'Open tasks without an energy rating') }}</h3>
-					<EnergyTaskList :items="unratedOpenItems"
-						:empty-text="t('tasks', 'No tasks scheduled for this day')" />
-				</template>
-			</section>
+				<div class="energy-dashboard__row energy-dashboard__row--thirds">
+					<EnergyWidgetCard :title="t('tasks', 'Completed today')"
+						:icon="CheckCircleOutline"
+						icon-tone="success">
+						<EnergyTaskList :items="completedTodayItems"
+							:icon="CheckCircleOutline"
+							icon-tone="success"
+							:empty-text="t('tasks', 'No tasks completed today')" />
+					</EnergyWidgetCard>
+					<EnergyWidgetCard :title="t('tasks', 'Scheduled for today')"
+						:icon="CalendarToday">
+						<EnergyTaskList :items="scheduledTodayItems"
+							:icon="CalendarToday"
+							:empty-text="t('tasks', 'No tasks scheduled for today')"
+							@reschedule="openReschedule" />
+					</EnergyWidgetCard>
+					<EnergyWidgetCard :title="fittingTasksTitle"
+						:icon="Target">
+						<EnergyTaskList :items="fittingTaskItems"
+							:icon="Target"
+							:empty-text="t('tasks', 'No open tasks fit in the remaining energy today')"
+							@reschedule="openReschedule" />
+					</EnergyWidgetCard>
+				</div>
 
-			<section class="energy-dashboard__section">
-				<h2>{{ t('tasks', 'Daily energy') }}</h2>
-				<EnergyLimitCard :daily-energy="dailyEnergy"
-					:suggestion="historyReady ? limitSuggestion : null"
-					@save="saveDailyEnergy"
-					@apply-suggestion="applyLimitSuggestion" />
-			</section>
-		</template>
+				<div class="energy-dashboard__row energy-dashboard__row--thirds">
+					<EnergyWidgetCard :title="t('tasks', 'Effort patterns')"
+						:icon="Gauge">
+						<div class="energy-dashboard__mini-cards">
+							<EnergyMetricCard compact
+								:label="t('tasks', 'Average duration')"
+								:value="averageDurationLabel"
+								:icon="TimerOutline" />
+							<EnergyMetricCard compact
+								:label="t('tasks', 'Average complexity')"
+								:value="averageComplexityLabel"
+								:icon="ScaleBalance" />
+							<EnergyMetricCard compact
+								:label="t('tasks', 'Busiest day')"
+								:value="busiestDayValue"
+								:hint="busiestDayHint"
+								:icon="CalendarToday" />
+						</div>
+						<h3 class="energy-dashboard__subheading">
+							{{ t('tasks', 'Tasks that used the most energy') }}
+						</h3>
+						<EnergyTaskList :items="topTaskItems"
+							:empty-text="t('tasks', 'No completed energy recorded in this week')" />
+					</EnergyWidgetCard>
+
+					<EnergyWidgetCard :title="t('tasks', 'Points of attention')"
+						:icon="AlertOutline"
+						icon-tone="warning">
+						<EnergyDiagnostics :items="diagnosticItems"
+							:empty-text="unratedOpenItems.length ? '' : t('tasks', 'No alerts right now')" />
+						<template v-if="unratedOpenItems.length">
+							<h3 class="energy-dashboard__subheading">
+								{{ t('tasks', 'Open tasks without an energy rating') }}
+							</h3>
+							<EnergyTaskList :items="unratedOpenItems"
+								:icon="AlertCircleOutline"
+								icon-tone="warning"
+								:empty-text="t('tasks', 'No tasks scheduled for this day')"
+								@reschedule="openReschedule" />
+						</template>
+					</EnergyWidgetCard>
+
+					<EnergyWidgetCard :title="t('tasks', 'Daily energy')"
+						:icon="BatteryCharging">
+						<EnergyLimitCard :daily-energy="dailyEnergy"
+							:suggestion="historyReady ? limitSuggestion : null"
+							@save="saveDailyEnergy"
+							@apply-suggestion="applyLimitSuggestion" />
+					</EnergyWidgetCard>
+				</div>
+
+				<div class="energy-dashboard__row energy-dashboard__row--full">
+					<EnergyGuideCard />
+				</div>
+			</template>
+		</div>
+
+		<NcModal v-if="rescheduleItem"
+			:name="t('tasks', 'Reschedule task')"
+			size="small"
+			@close="closeReschedule">
+			<form class="energy-dashboard__reschedule" @submit.prevent="saveReschedule">
+				<p class="energy-dashboard__reschedule-task">
+					{{ rescheduleItem.summary }}
+				</p>
+				<NcDateTimePickerNative id="energy-reschedule-date"
+					v-model="rescheduleDate"
+					type="date"
+					:label="t('tasks', 'New date')" />
+				<div class="energy-dashboard__reschedule-actions">
+					<NcButton type="button" @click="closeReschedule">
+						{{ t('tasks', 'Cancel') }}
+					</NcButton>
+					<NcButton type="submit" variant="primary">
+						{{ t('tasks', 'Save') }}
+					</NcButton>
+				</div>
+			</form>
+		</NcModal>
 	</div>
 </template>
 
@@ -241,9 +365,11 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 import EnergyBarChart from '../../components/EnergyDashboard/EnergyBarChart.vue'
 import EnergyDiagnostics from '../../components/EnergyDashboard/EnergyDiagnostics.vue'
 import EnergyDistribution from '../../components/EnergyDashboard/EnergyDistribution.vue'
+import EnergyGuideCard from '../../components/EnergyDashboard/EnergyGuideCard.vue'
 import EnergyLimitCard from '../../components/EnergyDashboard/EnergyLimitCard.vue'
 import EnergyMetricCard from '../../components/EnergyDashboard/EnergyMetricCard.vue'
 import EnergyTaskList from '../../components/EnergyDashboard/EnergyTaskList.vue'
+import EnergyWidgetCard from '../../components/EnergyDashboard/EnergyWidgetCard.vue'
 
 import { dayOfTask } from '../../store/storeHelper.js'
 import {
@@ -268,11 +394,32 @@ import { getEffectiveEnergyForDay, getOpenEffectiveEnergy } from '../../utils/en
 
 import { translate as t, translatePlural as n } from '@nextcloud/l10n'
 import NcButton from '@nextcloud/vue/components/NcButton'
+import NcDateTimePickerNative from '@nextcloud/vue/components/NcDateTimePickerNative'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
+import NcModal from '@nextcloud/vue/components/NcModal'
+import NcProgressBar from '@nextcloud/vue/components/NcProgressBar'
+import { useIsDarkTheme } from '@nextcloud/vue/composables/useIsDarkTheme'
 
+import AlertCircleOutline from 'vue-material-design-icons/AlertCircleOutline.vue'
+import AlertOutline from 'vue-material-design-icons/AlertOutline.vue'
+import BatteryCharging from 'vue-material-design-icons/BatteryCharging.vue'
+import CalendarClock from 'vue-material-design-icons/CalendarClock.vue'
+import CalendarRange from 'vue-material-design-icons/CalendarRange.vue'
+import CalendarToday from 'vue-material-design-icons/CalendarToday.vue'
+import CalendarWeek from 'vue-material-design-icons/CalendarWeek.vue'
+import ChartDonut from 'vue-material-design-icons/ChartDonut.vue'
+import CheckCircleOutline from 'vue-material-design-icons/CheckCircleOutline.vue'
+import ChevronDown from 'vue-material-design-icons/ChevronDown.vue'
 import ChevronLeft from 'vue-material-design-icons/ChevronLeft.vue'
 import ChevronRight from 'vue-material-design-icons/ChevronRight.vue'
+import FormatListBulleted from 'vue-material-design-icons/FormatListBulleted.vue'
+import Gauge from 'vue-material-design-icons/Gauge.vue'
+import History from 'vue-material-design-icons/History.vue'
 import LightningBolt from 'vue-material-design-icons/LightningBoltOutline.vue'
+import ScaleBalance from 'vue-material-design-icons/ScaleBalance.vue'
+import TagMultipleOutline from 'vue-material-design-icons/TagMultipleOutline.vue'
+import Target from 'vue-material-design-icons/Target.vue'
+import TimerOutline from 'vue-material-design-icons/TimerOutline.vue'
 
 import moment from '@nextcloud/moment'
 import { RouterLink } from 'vue-router'
@@ -286,15 +433,51 @@ export default {
 		EnergyBarChart,
 		EnergyDiagnostics,
 		EnergyDistribution,
+		EnergyGuideCard,
 		EnergyLimitCard,
 		EnergyMetricCard,
 		EnergyTaskList,
+		EnergyWidgetCard,
+		ChevronDown,
 		ChevronLeft,
 		ChevronRight,
 		LightningBolt,
 		NcButton,
+		NcDateTimePickerNative,
 		NcEmptyContent,
+		NcModal,
+		NcProgressBar,
 		RouterLink,
+	},
+	setup() {
+		const isDarkTheme = useIsDarkTheme()
+		return {
+			isDarkTheme,
+			AlertCircleOutline,
+			AlertOutline,
+			BatteryCharging,
+			CalendarClock,
+			CalendarRange,
+			CalendarToday,
+			CalendarWeek,
+			ChartDonut,
+			CheckCircleOutline,
+			FormatListBulleted,
+			Gauge,
+			History,
+			LightningBolt,
+			ScaleBalance,
+			TagMultipleOutline,
+			Target,
+			TimerOutline,
+		}
+	},
+	data() {
+		return {
+			rescheduleItem: null,
+			rescheduleBase: null,
+			rescheduleDate: null,
+		}
 	},
 	computed: {
 		...mapGetters([
@@ -386,9 +569,9 @@ export default {
 				limit: formatEnergy(this.dailyEnergy),
 			})
 		},
-		weeklyTargetLabel() {
-			return t('tasks', 'Weekly target: {target} points', {
-				target: formatEnergy(this.weeklyTarget),
+		weeklyTargetValueLabel() {
+			return t('tasks', '{energy} points', {
+				energy: formatEnergy(this.weeklyTarget),
 			})
 		},
 		todayConsumedLabel() {
@@ -428,6 +611,37 @@ export default {
 			}
 			return 'default'
 		},
+		weekSparkline() {
+			return this.weekSummary.days.map(day => day.consumed)
+		},
+		weeklySelectedKey() {
+			const todayKey = moment().format('YYYY-MM-DD')
+			if (this.weekSummary.days.some(day => day.dateKey === todayKey)) {
+				return todayKey
+			}
+			return this.busiestDay?.dateKey || ''
+		},
+		todayKey() {
+			return moment().format('YYYY-MM-DD')
+		},
+		trendSelectedKey() {
+			if (this.weeksSummary.length === 0) {
+				return ''
+			}
+			return this.weeksSummary[this.weeksSummary.length - 1].weekStartKey
+		},
+		todayPlannedProgress() {
+			return this.progressPercent(this.energyPlannedToday, this.dailyEnergy)
+		},
+		todayRemainingProgress() {
+			return this.progressPercent(this.energyRemainingToday, this.dailyEnergy)
+		},
+		todayCommittedProgress() {
+			return this.progressPercent(this.committedTotal, this.dailyEnergy)
+		},
+		weeklyTargetProgress() {
+			return this.progressPercent(this.weekSummary.total, this.weeklyTarget)
+		},
 		weeklyChartItems() {
 			return this.weekSummary.days.map(day => ({
 				key: day.dateKey,
@@ -446,12 +660,18 @@ export default {
 				target: formatEnergy(this.weekSummary.target),
 			})
 		},
-		weeklyAverageLabel() {
+		weeklyTotalValueLabel() {
+			return t('tasks', '{total}/{target} points', {
+				total: formatEnergy(this.weekSummary.total),
+				target: formatEnergy(this.weekSummary.target),
+			})
+		},
+		weeklyAverageValueLabel() {
 			const average = this.weekSummary.isCurrentWeek
 				? this.weekSummary.elapsedAverage
 				: this.weekSummary.average
-			return t('tasks', 'Daily average: {average} points', {
-				average: formatEnergy(average),
+			return t('tasks', '{energy} points', {
+				energy: formatEnergy(average),
 			})
 		},
 		weeklyAverageHint() {
@@ -462,25 +682,31 @@ export default {
 				days: this.weekSummary.elapsedDays,
 			})
 		},
-		weeklyTrendLabel() {
+		weeklyTrend() {
 			if (this.weekSummary.isCurrentWeek) {
 				if (!this.weekSummary.hasComparison) {
-					return ''
+					return null
 				}
 				const trend = this.weekSummary.comparisonTrend
 				const sign = trend > 0 ? '+' : ''
-				return t('tasks', 'Compared to the same days of the previous week: {change} points', {
-					change: `${sign}${formatEnergy(trend)}`,
-				})
+				return {
+					label: t('tasks', 'Compared to the same days of the previous week'),
+					value: t('tasks', '{energy} points', {
+						energy: `${sign}${formatEnergy(trend)}`,
+					}),
+				}
 			}
 			if (!this.weekSummary.hasPreviousWeek) {
-				return ''
+				return null
 			}
 			const trend = this.weekSummary.trend
 			const sign = trend > 0 ? '+' : ''
-			return t('tasks', 'Compared to the previous week: {change} points', {
-				change: `${sign}${formatEnergy(trend)}`,
-			})
+			return {
+				label: t('tasks', 'Compared to the previous week'),
+				value: t('tasks', '{energy} points', {
+					energy: `${sign}${formatEnergy(trend)}`,
+				}),
+			}
 		},
 		weeklyMessage() {
 			return t('tasks', 'You stayed in the healthy range on {days} of {tracked} days', {
@@ -577,6 +803,12 @@ export default {
 				percentageLabel: this.formatPercent(group.percentage),
 			}))
 		},
+		distributionTotal() {
+			return this.flatContributions.reduce((sum, item) => sum + (Number(item.energy) || 0), 0)
+		},
+		distributionTotalLabel() {
+			return formatEnergy(this.distributionTotal)
+		},
 		tagDistribution() {
 			return buildTagDistribution(this.flatContributions)
 		},
@@ -622,6 +854,20 @@ export default {
 		},
 		busiestDay() {
 			return getBusiestDay(this.weekSummary)
+		},
+		busiestDayValue() {
+			if (!this.busiestDay) {
+				return '—'
+			}
+			return this.weekdayLabel(this.busiestDay.date)
+		},
+		busiestDayHint() {
+			if (!this.busiestDay) {
+				return ''
+			}
+			return t('tasks', '{energy} points', {
+				energy: formatEnergy(this.busiestDay.consumed),
+			})
 		},
 		busiestDayLabel() {
 			if (!this.busiestDay) {
@@ -694,7 +940,9 @@ export default {
 		n,
 
 		...mapActions([
+			'setDue',
 			'setSetting',
+			'setStart',
 		]),
 
 		weekdayLabel(date) {
@@ -704,6 +952,15 @@ export default {
 		formatPercent(percentage) {
 			const numeric = Number(percentage) || 0
 			return `${Math.round(numeric)}%`
+		},
+
+		progressPercent(value, max) {
+			const numericMax = Number(max)
+			if (!Number.isFinite(numericMax) || numericMax <= 0) {
+				return 0
+			}
+			const numericValue = Number(value) || 0
+			return Math.min(100, Math.max(0, Math.round(numericValue / numericMax * 100)))
 		},
 
 		buildTaskItem(task, energy, meta = null) {
@@ -718,7 +975,53 @@ export default {
 				energy,
 				meta,
 				to,
+				task,
 			}
+		},
+
+		openReschedule(item) {
+			const task = item?.task
+			if (!task) {
+				return
+			}
+			const base = task.startMoment?.isValid?.()
+				? task.startMoment.clone()
+				: (task.dueMoment?.isValid?.() ? task.dueMoment.clone() : null)
+			if (!base) {
+				return
+			}
+			this.rescheduleItem = item
+			this.rescheduleBase = base
+			this.rescheduleDate = base.clone().startOf('day').toDate()
+		},
+
+		closeReschedule() {
+			this.rescheduleItem = null
+			this.rescheduleBase = null
+			this.rescheduleDate = null
+		},
+
+		async saveReschedule() {
+			const task = this.rescheduleItem?.task
+			if (!task || !this.rescheduleBase || !this.rescheduleDate) {
+				return
+			}
+			const selected = moment(this.rescheduleDate)
+			if (!selected.isValid()) {
+				return
+			}
+			const target = this.rescheduleBase.clone().set({
+				year: selected.year(),
+				month: selected.month(),
+				date: selected.date(),
+			})
+			const allDay = !!task.allDay
+			if (task.startMoment?.isValid?.()) {
+				await this.setStart({ task, start: target, allDay })
+			} else if (task.dueMoment?.isValid?.()) {
+				await this.setDue({ task, due: target, allDay })
+			}
+			this.closeReschedule()
 		},
 
 		relativeDay(task) {
@@ -767,16 +1070,69 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-$breakpoint-mobile: 1024px;
+$breakpoint-tablet: 1024px;
+$breakpoint-mobile: 640px;
 
 .energy-dashboard {
 	box-sizing: border-box;
 	width: 100%;
-	padding: calc(var(--default-grid-baseline) * 4);
-	padding-left: calc(4 * var(--default-grid-baseline) + var(--default-clickable-area));
+	padding: 24px clamp(16px, 3vw, 40px);
+	color: var(--color-main-text);
 
-	@media only screen and (max-width: $breakpoint-mobile) {
-		padding-left: calc(2 * var(--default-grid-baseline) + var(--default-clickable-area));
+	// Theme-aware tokens consumed by the dashboard components.
+	--energy-card-bg: var(--color-main-background);
+	--energy-card-border: var(--color-border);
+	--energy-card-radius: var(--border-radius-large, 12px);
+	--energy-text-muted: var(--color-text-maxcontrast, var(--color-text-lighter));
+	--energy-track: var(--color-background-dark);
+	--energy-icon-color: var(--color-primary-element);
+	--energy-primary-soft: var(--color-primary-element-light, var(--color-background-dark));
+	--energy-success-soft: var(--color-background-dark);
+	--energy-warning-soft: var(--color-background-dark);
+	--energy-error-soft: var(--color-background-dark);
+	--energy-success-ink: var(--color-success-text, var(--color-success));
+	--energy-warning-ink: var(--color-warning-text, var(--color-warning));
+	--energy-error-ink: var(--color-error-text, var(--color-error));
+	--energy-series-1: #4271a6;
+	--energy-series-2: #00a087;
+	--energy-series-3: #e08200;
+	--energy-series-4: #a6599d;
+	--energy-series-5: #d64545;
+	--energy-series-6: #0082c9;
+	--energy-series-7: #7a7a7a;
+	--energy-series-8: #4a9bd1;
+	--energy-segment-mix: 88%;
+	--energy-segment-tint: #000000;
+
+	@supports (color: color-mix(in srgb, red 50%, blue)) {
+		--energy-card-border: color-mix(in srgb, var(--color-border) 65%, var(--color-main-text) 18%);
+		--energy-primary-soft: color-mix(in srgb, var(--color-primary-element) 16%, var(--color-main-background));
+		--energy-success-soft: color-mix(in srgb, var(--color-success) 16%, var(--color-main-background));
+		--energy-warning-soft: color-mix(in srgb, var(--color-warning, var(--color-error)) 18%, var(--color-main-background));
+		--energy-error-soft: color-mix(in srgb, var(--color-error) 16%, var(--color-main-background));
+	}
+
+	&--dark {
+		--energy-series-1: #7fb2f0;
+		--energy-series-2: #63d4b6;
+		--energy-series-3: #f2b24c;
+		--energy-series-4: #d99bd0;
+		--energy-series-5: #f08a8a;
+		--energy-series-6: #6cb6ff;
+		--energy-series-7: #b3b3b3;
+		--energy-series-8: #8cc7ea;
+		--energy-segment-mix: 78%;
+		--energy-segment-tint: #ffffff;
+
+		@supports (color: color-mix(in srgb, red 50%, blue)) {
+			--energy-card-border: color-mix(in srgb, var(--color-border) 55%, var(--color-main-text) 30%);
+		}
+	}
+
+	&__inner {
+		width: 100%;
+		max-width: 1320px;
+		margin: 0 auto;
 	}
 
 	&__header {
@@ -784,27 +1140,59 @@ $breakpoint-mobile: 1024px;
 		align-items: center;
 		justify-content: space-between;
 		flex-wrap: wrap;
-		gap: 12px;
-		margin-bottom: 16px;
+		gap: 16px;
+		margin-bottom: 20px;
 	}
 
 	&__heading {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: 12px;
+		min-width: 0;
+	}
+
+	&__heading-icon {
+		flex: 0 0 auto;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 46px;
+		height: 46px;
+		border-radius: 13px;
+		background-color: var(--energy-primary-soft);
+		color: var(--energy-icon-color);
+	}
+
+	&__heading-text {
+		min-width: 0;
 
 		h1 {
 			margin: 0;
+			font-size: clamp(1.35rem, 2vw, 1.75rem);
+			font-weight: 700;
+			line-height: 1.2;
 		}
+	}
+
+	&__subtitle {
+		margin: 2px 0 0 0;
+		font-size: 0.82rem;
+		color: var(--energy-text-muted);
 	}
 
 	&__week-nav {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: 4px;
+		padding: 2px 4px;
+		border: 1px solid var(--energy-card-border);
+		border-radius: 999px;
+		background-color: var(--energy-card-bg);
 	}
 
 	&__week-label {
+		font-size: 0.82rem;
+		font-weight: 600;
 		font-variant-numeric: tabular-nums;
 		white-space: nowrap;
 	}
@@ -813,72 +1201,148 @@ $breakpoint-mobile: 1024px;
 		color: var(--color-primary-element);
 	}
 
-	&__section {
-		box-sizing: border-box;
-		width: min(1100px, 100%);
-		margin: 0 0 calc(var(--default-grid-baseline) * 4) 0;
-		padding: calc(var(--default-grid-baseline) * 4);
-		background-color: var(--color-main-background);
-		border: 1px solid var(--color-border);
-		border-radius: var(--border-radius-large, 12px);
+	&__row-title {
+		margin: 0 0 10px 2px;
+		font-size: 0.72rem;
+		font-weight: 600;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--energy-text-muted);
+	}
 
-		h2 {
-			margin-top: 0;
+	&__row {
+		display: grid;
+		gap: 16px;
+		align-items: stretch;
+		margin-bottom: 16px;
+
+		&--full {
+			grid-template-columns: minmax(0, 1fr);
+		}
+
+		&--kpis {
+			grid-template-columns: repeat(4, minmax(0, 1fr));
+		}
+
+		&--split {
+			grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+		}
+
+		&--halves {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+
+		&--thirds {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
 		}
 	}
 
-	&__cards {
+	&__mini-cards {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-		gap: 12px;
+		grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+		gap: 10px;
+		margin-bottom: 14px;
+	}
+
+	&__subheading {
+		margin: 14px 0 6px 0;
+		font-size: 0.86rem;
+		font-weight: 600;
+		color: var(--color-main-text);
 	}
 
 	&__status {
 		display: flex;
 		align-items: center;
+		flex-wrap: wrap;
 		gap: 12px;
-		color: var(--color-text-lighter);
+		color: var(--energy-text-muted);
 	}
 
 	&__hint {
-		color: var(--color-text-lighter);
-		font-size: 0.9em;
+		color: var(--energy-text-muted);
+		font-size: 0.8rem;
 		margin: 4px 0;
 	}
 
 	&__empty {
-		color: var(--color-text-lighter);
+		color: var(--energy-text-muted);
 		margin: 4px 0;
 	}
 
+	&__weekly {
+		display: flex;
+		flex-direction: column;
+		flex: 1 1 auto;
+		min-height: 0;
+	}
+
+	&__summary-label {
+		color: var(--energy-text-muted);
+		font-weight: 400;
+	}
+
+	&__weekly-total,
+	&__weekly-average,
+	&__weekly-trend,
+	&__chart-caption {
+		strong {
+			color: var(--color-main-text);
+			font-weight: 700;
+		}
+	}
+
+	&__weekly-head {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		margin-bottom: 12px;
+	}
+
 	&__weekly-total {
-		font-weight: bold;
-		margin: 12px 0 4px 0;
+		margin: 0;
+		font-size: 0.92rem;
 	}
 
 	&__weekly-average,
 	&__weekly-trend,
 	&__weekly-message {
-		color: var(--color-text-lighter);
-		margin: 4px 0;
+		color: var(--energy-text-muted);
+		font-size: 0.82rem;
+		margin: 6px 0 0 0;
 	}
 
-	&__trend {
-		margin-top: 16px;
+	&__weekly-average .energy-dashboard__hint {
+		margin-left: 6px;
+	}
+
+	&__weekly-message {
+		margin-top: 4px;
+	}
+
+	&__chart-caption {
+		flex: 0 0 auto;
+		color: var(--energy-text-muted);
+		font-size: 0.8rem;
+		margin: 8px 0 0 0;
 	}
 
 	&__forecast-days {
 		list-style: none;
-		margin: 12px 0 0 0;
+		margin: 0;
 		padding: 0;
 	}
 
 	&__forecast-day {
-		border-bottom: 1px solid var(--color-border);
+		border-bottom: 1px solid var(--energy-card-border);
+
+		&:last-child {
+			border-bottom: none;
+		}
 
 		&--over .energy-dashboard__day-energy {
-			color: var(--color-error);
-			font-weight: bold;
+			color: var(--energy-error-ink);
+			font-weight: 700;
 		}
 	}
 
@@ -886,23 +1350,79 @@ $breakpoint-mobile: 1024px;
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		padding: 8px 0;
+		padding: 8px 4px;
+		border-radius: 8px;
+		list-style: none;
 		cursor: pointer;
+
+		&::-webkit-details-marker {
+			display: none;
+		}
+
+		&:hover {
+			background-color: var(--color-background-hover);
+		}
+
+		&--static {
+			cursor: default;
+
+			&:hover {
+				background-color: transparent;
+			}
+		}
+	}
+
+	&__forecast-chevron {
+		flex: 0 0 auto;
+		color: var(--energy-text-muted);
+		transition: transform 0.15s ease;
+	}
+
+	&__forecast-day details[open] .energy-dashboard__forecast-chevron {
+		transform: rotate(180deg);
+	}
+
+	&__forecast-tasks {
+		margin-left: 16px;
+		margin-top: 2px;
+		margin-bottom: 8px;
+	}
+
+	&__reschedule {
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
+		padding: 16px;
+	}
+
+	&__reschedule-task {
+		margin: 0;
+		font-weight: 600;
+		overflow-wrap: anywhere;
+	}
+
+	&__reschedule-actions {
+		display: flex;
+		justify-content: flex-end;
+		gap: 8px;
 	}
 
 	&__day-name {
 		flex: 1 1 auto;
+		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+		font-weight: 500;
 	}
 
 	&__day-overdue {
-		padding: 0 6px;
-		border-radius: var(--border-radius-pill);
-		background-color: var(--color-error);
-		color: var(--color-primary-text);
-		font-size: 0.8em;
+		padding: 1px 8px;
+		border-radius: 999px;
+		background-color: var(--energy-error-soft);
+		color: var(--energy-error-ink);
+		font-size: 0.7rem;
+		font-weight: 600;
 		white-space: nowrap;
 	}
 
@@ -910,20 +1430,45 @@ $breakpoint-mobile: 1024px;
 	&__day-energy {
 		white-space: nowrap;
 		font-variant-numeric: tabular-nums;
+		font-size: 0.78rem;
 	}
 
 	&__day-tasks {
-		color: var(--color-text-lighter);
+		color: var(--energy-text-muted);
 	}
 
-	&__distribution-grid {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-		gap: 24px;
+	@media (max-width: $breakpoint-tablet) {
+		&__row {
+			&--kpis {
+				grid-template-columns: repeat(2, minmax(0, 1fr));
+			}
+
+			&--split,
+			&--halves,
+			&--thirds {
+				grid-template-columns: minmax(0, 1fr);
+			}
+		}
 	}
 
-	&__distribution {
-		min-width: 0;
+	@media (max-width: $breakpoint-mobile) {
+		padding: 16px 12px;
+
+		&__header {
+			align-items: flex-start;
+		}
+
+		&__heading-icon {
+			width: 40px;
+			height: 40px;
+			border-radius: 11px;
+		}
+	}
+
+	@media (max-width: 420px) {
+		&__row--kpis {
+			grid-template-columns: minmax(0, 1fr);
+		}
 	}
 }
 </style>

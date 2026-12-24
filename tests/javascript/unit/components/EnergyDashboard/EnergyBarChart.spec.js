@@ -76,4 +76,44 @@ describe('EnergyDashboard/EnergyBarChart.vue', () => {
 		})
 		expect(wrapper.find('.energy-bar-chart__bar').classes()).toContain('energy-bar-chart__bar--unavailable')
 	})
+
+	it('adds a tooltip and accessible label to each column', () => {
+		const wrapper = mountChart({
+			ariaLabel: 'Weekly chart',
+			items: [{ key: 'a', label: 'Monday', value: 12, valueLabel: '12', tone: 'in-band' }],
+		})
+		const column = wrapper.find('.energy-bar-chart__column')
+		expect(column.attributes('tabindex')).toBe('0')
+		expect(column.attributes('aria-label')).toBe('Monday: 12')
+		expect(column.find('.energy-bar-chart__tooltip').text()).toBe('Monday: 12')
+	})
+
+	it('highlights the selected column and dims the others', () => {
+		const wrapper = mountChart({
+			items: [
+				{ key: 'a', label: 'A', value: 4, valueLabel: '4', tone: 'normal' },
+				{ key: 'b', label: 'B', value: 8, valueLabel: '8', tone: 'normal' },
+			],
+			selectedKey: 'b',
+		})
+		expect(wrapper.find('.energy-bar-chart').classes()).toContain('energy-bar-chart--selection')
+		const columns = wrapper.findAll('.energy-bar-chart__column')
+		expect(columns[0].classes()).not.toContain('energy-bar-chart__column--selected')
+		expect(columns[1].classes()).toContain('energy-bar-chart__column--selected')
+	})
+
+	it('renders a compact sparkline without labels, tooltip or limit marker', () => {
+		const wrapper = mountChart({
+			compact: true,
+			limit: 15,
+			limitLabel: 'Daily limit: 15 points',
+			items: [{ key: 'a', label: 'A', value: 4, valueLabel: '4', tone: 'normal' }],
+		})
+		expect(wrapper.find('.energy-bar-chart').classes()).toContain('energy-bar-chart--compact')
+		expect(wrapper.find('.energy-bar-chart__value').exists()).toBe(false)
+		expect(wrapper.find('.energy-bar-chart__label').exists()).toBe(false)
+		expect(wrapper.find('.energy-bar-chart__tooltip').exists()).toBe(false)
+		expect(wrapper.find('.energy-bar-chart__limit').exists()).toBe(false)
+		expect(wrapper.find('.energy-bar-chart__column').attributes('tabindex')).toBeUndefined()
+	})
 })
