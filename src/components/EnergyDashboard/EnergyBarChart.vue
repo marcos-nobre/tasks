@@ -135,12 +135,18 @@ export default {
 
 <style lang="scss" scoped>
 .energy-bar-chart {
+	display: flex;
+	flex-direction: column;
+	flex: 1 1 auto;
 	width: 100%;
+	min-height: 0;
 
 	&__columns {
+		flex: 1 1 auto;
 		display: flex;
-		align-items: flex-end;
+		align-items: stretch;
 		gap: 10px;
+		min-height: 148px;
 		list-style: none;
 		margin: 0;
 		padding: 0;
@@ -154,6 +160,7 @@ export default {
 		align-items: center;
 		gap: 6px;
 		min-width: 0;
+		min-height: 0;
 		outline: none;
 
 		&:focus-visible .energy-bar-chart__track {
@@ -184,6 +191,7 @@ export default {
 	}
 
 	&__value {
+		flex: 0 0 auto;
 		font-size: 0.75rem;
 		font-weight: 600;
 		line-height: 1;
@@ -194,8 +202,9 @@ export default {
 
 	&__track {
 		position: relative;
+		flex: 1 1 auto;
 		width: 100%;
-		height: 96px;
+		min-height: 72px;
 		display: flex;
 		align-items: flex-end;
 		background-color: var(--energy-track, var(--color-background-dark));
@@ -245,6 +254,7 @@ export default {
 	}
 
 	&__label {
+		flex: 0 0 auto;
 		font-size: 0.72rem;
 		color: var(--energy-text-muted, var(--color-text-maxcontrast));
 		line-height: 1.15;
@@ -273,22 +283,31 @@ export default {
 	}
 
 	&__limit-label {
+		flex: 0 0 auto;
 		margin: 8px 0 0 0;
 		font-size: 0.75rem;
 		color: var(--energy-text-muted, var(--color-text-maxcontrast));
 	}
 
 	&--compact {
+		flex: 0 0 auto;
+
 		.energy-bar-chart__columns {
+			flex: 0 0 auto;
+			align-items: flex-end;
 			gap: 3px;
+			min-height: 0;
 		}
 
 		.energy-bar-chart__column {
 			gap: 0;
+			height: auto;
 		}
 
 		.energy-bar-chart__track {
+			flex: 0 0 auto;
 			height: 40px;
+			min-height: 0;
 			background-color: transparent;
 			border-radius: 4px;
 		}

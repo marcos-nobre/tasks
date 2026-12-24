@@ -28,7 +28,7 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 			<span class="energy-diagnostics__message">{{ item.message }}</span>
 		</li>
 	</ul>
-	<p v-else class="energy-diagnostics__empty">
+	<p v-else-if="emptyText" class="energy-diagnostics__empty">
 		{{ emptyText }}
 	</p>
 </template>

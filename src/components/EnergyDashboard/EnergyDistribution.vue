@@ -31,6 +31,7 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 				<circle v-for="segment in segments"
 					:key="segment.key"
 					class="energy-distribution__segment"
+					:class="{ 'energy-distribution__segment--active': activeSegment?.key === segment.key }"
 					cx="60"
 					cy="60"
 					:r="radius"
@@ -38,7 +39,10 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 					:stroke-dasharray="segment.dasharray"
 					:stroke-dashoffset="segment.dashoffset"
 					transform="rotate(-90 60 60)"
-					:style="{ '--segment-color': segment.color }" />
+					:style="{ '--segment-color': segment.color }"
+					@mouseenter="showTooltip(segment, $event)"
+					@mousemove="showTooltip(segment, $event)"
+					@mouseleave="hideTooltip" />
 			</svg>
 			<div v-if="centerValue" class="energy-distribution__center">
 				<strong class="energy-distribution__center-value">{{ centerValue }}</strong>
@@ -72,6 +76,15 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 				</template>
 			</li>
 		</ul>
+		<div v-if="activeSegment"
+			class="energy-distribution__tooltip"
+			aria-hidden="true"
+			:style="{ left: tooltipLeft, top: tooltipTop }">
+			<strong class="energy-distribution__tooltip-title">{{ activeSegment.label }}</strong>
+			<span class="energy-distribution__tooltip-meta">
+				{{ activeSegment.percentageLabel }} · {{ activeSegment.valueLabel }}
+			</span>
+		</div>
 	</div>
 </template>
 
@@ -103,9 +116,22 @@ export default {
 			default: '',
 		},
 	},
+	data() {
+		return {
+			activeSegmentKey: null,
+			tooltipLeft: '50%',
+			tooltipTop: '50%',
+		}
+	},
 	computed: {
 		radius() {
 			return 42
+		},
+		activeSegment() {
+			if (this.activeSegmentKey === null) {
+				return null
+			}
+			return this.segments.find(segment => segment.key === this.activeSegmentKey) || null
 		},
 		decoratedItems() {
 			return this.items.map((item, index) => ({
@@ -124,6 +150,9 @@ export default {
 				const visible = Math.round(Math.max(percentage > gap ? 0.1 : percentage, percentage - gap) * 100) / 100
 				return {
 					key: item.key,
+					label: item.label,
+					percentageLabel: item.percentageLabel,
+					valueLabel: item.valueLabel,
 					color: item.resolvedColor,
 					dasharray: `${visible} ${Math.round((100 - visible) * 100) / 100}`,
 					dashoffset: start === 0 ? 0 : -(Math.round(start * 100) / 100),
@@ -135,12 +164,35 @@ export default {
 		barWidth(percentage) {
 			return Math.min(100, Math.max(0, Number(percentage) || 0))
 		},
+		showTooltip(segment, event) {
+			this.activeSegmentKey = segment.key
+			const root = this.$el
+			const rect = root && typeof root.getBoundingClientRect === 'function'
+				? root.getBoundingClientRect()
+				: null
+			const hasPointer = event
+				&& typeof event.clientX === 'number'
+				&& typeof event.clientY === 'number'
+				&& (event.clientX !== 0 || event.clientY !== 0)
+			if (rect && hasPointer) {
+				this.tooltipLeft = `${event.clientX - rect.left}px`
+				this.tooltipTop = `${event.clientY - rect.top}px`
+			} else {
+				this.tooltipLeft = '50%'
+				this.tooltipTop = '50%'
+			}
+		},
+		hideTooltip() {
+			this.activeSegmentKey = null
+		},
 	},
 }
 </script>
 
 <style lang="scss" scoped>
 .energy-distribution {
+	position: relative;
+
 	&--donut {
 		display: flex;
 		flex-wrap: wrap;
@@ -173,6 +225,39 @@ export default {
 
 	&__segment {
 		stroke: var(--segment-color, var(--color-primary-element));
+		cursor: pointer;
+		transition: stroke-width 0.12s ease;
+
+		&--active {
+			stroke-width: 19;
+		}
+	}
+
+	&__tooltip {
+		position: absolute;
+		z-index: 3;
+		transform: translate(-50%, -130%);
+		display: flex;
+		flex-direction: column;
+		gap: 1px;
+		padding: 6px 10px;
+		border-radius: 8px;
+		border: 1px solid var(--energy-card-border, var(--color-border));
+		background-color: var(--energy-card-bg, var(--color-main-background));
+		color: var(--color-main-text);
+		box-shadow: 0 2px 8px var(--color-box-shadow, rgba(0, 0, 0, 0.25));
+		font-size: 0.75rem;
+		line-height: 1.25;
+		white-space: nowrap;
+		pointer-events: none;
+	}
+
+	&__tooltip-title {
+		font-weight: 600;
+	}
+
+	&__tooltip-meta {
+		color: var(--energy-text-muted, var(--color-text-maxcontrast));
 	}
 
 	&__center {

@@ -89,4 +89,34 @@ describe('EnergyDashboard/EnergyDistribution.vue', () => {
 		expect(segment.attributes('style')).toContain('--energy-series-1')
 		expect(segment.attributes('stroke-dasharray')).toBe('100 0')
 	})
+
+	it('shows a tooltip with the segment data while hovering the donut', async () => {
+		const wrapper = mountDistribution({
+			type: 'donut',
+			ariaLabel: 'Energy by list',
+			items: [
+				{ key: 'work', label: 'Work', color: '#111111', value: 7, valueLabel: '7 points', percentage: 70, percentageLabel: '70%' },
+				{ key: 'home', label: 'Home', color: '#222222', value: 3, valueLabel: '3 points', percentage: 30, percentageLabel: '30%' },
+			],
+		})
+		const segments = wrapper.findAll('.energy-distribution__segment')
+		await segments[0].trigger('mouseenter')
+
+		const tooltip = wrapper.find('.energy-distribution__tooltip')
+		expect(tooltip.exists()).toBe(true)
+		expect(tooltip.attributes('aria-hidden')).toBe('true')
+		expect(tooltip.text()).toContain('Work')
+		expect(tooltip.text()).toContain('70%')
+		expect(tooltip.text()).toContain('7 points')
+		expect(tooltip.attributes('style')).toContain('left: 50%')
+		expect(segments[0].classes()).toContain('energy-distribution__segment--active')
+
+		await segments[1].trigger('mousemove')
+		expect(wrapper.find('.energy-distribution__tooltip').text()).toContain('Home')
+		expect(segments[1].classes()).toContain('energy-distribution__segment--active')
+		expect(segments[0].classes()).not.toContain('energy-distribution__segment--active')
+
+		await segments[1].trigger('mouseleave')
+		expect(wrapper.find('.energy-distribution__tooltip').exists()).toBe(false)
+	})
 })

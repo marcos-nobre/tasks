@@ -81,7 +81,7 @@ export default {
 
 	&__header {
 		display: flex;
-		align-items: flex-start;
+		align-items: center;
 		gap: 10px;
 		margin-bottom: 12px;
 	}
@@ -145,7 +145,10 @@ export default {
 
 	&__body {
 		flex: 1 1 auto;
+		display: flex;
+		flex-direction: column;
 		min-width: 0;
+		min-height: 0;
 	}
 }
 </style>

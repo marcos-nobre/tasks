@@ -116,7 +116,8 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 							<div v-if="weekSummary.trackedDays > 0" class="energy-dashboard__weekly">
 								<div class="energy-dashboard__weekly-head">
 									<p class="energy-dashboard__weekly-total">
-										{{ weeklyTotalLabel }}
+										<span class="energy-dashboard__summary-label">{{ t('tasks', 'Weekly total') }}: </span>
+										<strong>{{ weeklyTotalValueLabel }}</strong>
 									</p>
 									<NcProgressBar class="energy-dashboard__weekly-progress"
 										:value="weeklyTargetProgress"
@@ -130,11 +131,13 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 									:selected-key="weeklySelectedKey"
 									:aria-label="t('tasks', 'Daily energy consumed in the selected week')" />
 								<p class="energy-dashboard__weekly-average">
-									{{ weeklyAverageLabel }}
+									<span class="energy-dashboard__summary-label">{{ t('tasks', 'Daily average') }}: </span>
+									<strong>{{ weeklyAverageValueLabel }}</strong>
 									<span v-if="weeklyAverageHint" class="energy-dashboard__hint">{{ weeklyAverageHint }}</span>
 								</p>
-								<p v-if="weeklyTrendLabel" class="energy-dashboard__weekly-trend">
-									{{ weeklyTrendLabel }}
+								<p v-if="weeklyTrend" class="energy-dashboard__weekly-trend">
+									<span class="energy-dashboard__summary-label">{{ weeklyTrend.label }}: </span>
+									<strong>{{ weeklyTrend.value }}</strong>
 								</p>
 								<p class="energy-dashboard__weekly-message">
 									{{ weeklyMessage }}
@@ -153,12 +156,16 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 						:title="t('tasks', 'Last 4 weeks')"
 						:subtitle="t('tasks', 'Weekly totals of the last 4 weeks')"
 						:icon="History">
-						<EnergyBarChart v-if="hasTrendWeeks"
-							:items="trendChartItems"
-							:limit="weeklyTarget"
-							:limit-label="weeklyTargetLabel"
-							:selected-key="trendSelectedKey"
-							:aria-label="t('tasks', 'Weekly totals of the last 4 weeks')" />
+						<template v-if="hasTrendWeeks">
+							<EnergyBarChart :items="trendChartItems"
+								:limit="weeklyTarget"
+								:selected-key="trendSelectedKey"
+								:aria-label="t('tasks', 'Weekly totals of the last 4 weeks')" />
+							<p class="energy-dashboard__chart-caption">
+								<span class="energy-dashboard__summary-label">{{ t('tasks', 'Weekly target') }}: </span>
+								<strong>{{ weeklyTargetValueLabel }}</strong>
+							</p>
+						</template>
 						<p v-else class="energy-dashboard__empty">
 							{{ t('tasks', 'No energy history recorded yet') }}
 						</p>
@@ -282,11 +289,11 @@ License along with this library. If not, see <http://www.gnu.org/licenses/>.
 							:empty-text="t('tasks', 'No completed energy recorded in this week')" />
 					</EnergyWidgetCard>
 
-					<EnergyWidgetCard :title="t('tasks', 'Alerts and diagnostics')"
+					<EnergyWidgetCard :title="t('tasks', 'Points of attention')"
 						:icon="AlertOutline"
 						icon-tone="warning">
 						<EnergyDiagnostics :items="diagnosticItems"
-							:empty-text="t('tasks', 'Nothing needs attention right now')" />
+							:empty-text="unratedOpenItems.length ? '' : t('tasks', 'No alerts right now')" />
 						<template v-if="unratedOpenItems.length">
 							<h3 class="energy-dashboard__subheading">
 								{{ t('tasks', 'Open tasks without an energy rating') }}
@@ -504,9 +511,9 @@ export default {
 				limit: formatEnergy(this.dailyEnergy),
 			})
 		},
-		weeklyTargetLabel() {
-			return t('tasks', 'Weekly target: {target} points', {
-				target: formatEnergy(this.weeklyTarget),
+		weeklyTargetValueLabel() {
+			return t('tasks', '{energy} points', {
+				energy: formatEnergy(this.weeklyTarget),
 			})
 		},
 		todayConsumedLabel() {
@@ -595,12 +602,18 @@ export default {
 				target: formatEnergy(this.weekSummary.target),
 			})
 		},
-		weeklyAverageLabel() {
+		weeklyTotalValueLabel() {
+			return t('tasks', '{total}/{target} points', {
+				total: formatEnergy(this.weekSummary.total),
+				target: formatEnergy(this.weekSummary.target),
+			})
+		},
+		weeklyAverageValueLabel() {
 			const average = this.weekSummary.isCurrentWeek
 				? this.weekSummary.elapsedAverage
 				: this.weekSummary.average
-			return t('tasks', 'Daily average: {average} points', {
-				average: formatEnergy(average),
+			return t('tasks', '{energy} points', {
+				energy: formatEnergy(average),
 			})
 		},
 		weeklyAverageHint() {
@@ -611,25 +624,31 @@ export default {
 				days: this.weekSummary.elapsedDays,
 			})
 		},
-		weeklyTrendLabel() {
+		weeklyTrend() {
 			if (this.weekSummary.isCurrentWeek) {
 				if (!this.weekSummary.hasComparison) {
-					return ''
+					return null
 				}
 				const trend = this.weekSummary.comparisonTrend
 				const sign = trend > 0 ? '+' : ''
-				return t('tasks', 'Compared to the same days of the previous week: {change} points', {
-					change: `${sign}${formatEnergy(trend)}`,
-				})
+				return {
+					label: t('tasks', 'Compared to the same days of the previous week'),
+					value: t('tasks', '{energy} points', {
+						energy: `${sign}${formatEnergy(trend)}`,
+					}),
+				}
 			}
 			if (!this.weekSummary.hasPreviousWeek) {
-				return ''
+				return null
 			}
 			const trend = this.weekSummary.trend
 			const sign = trend > 0 ? '+' : ''
-			return t('tasks', 'Compared to the previous week: {change} points', {
-				change: `${sign}${formatEnergy(trend)}`,
-			})
+			return {
+				label: t('tasks', 'Compared to the previous week'),
+				value: t('tasks', '{energy} points', {
+					energy: `${sign}${formatEnergy(trend)}`,
+				}),
+			}
 		},
 		weeklyMessage() {
 			return t('tasks', 'You stayed in the healthy range on {days} of {tracked} days', {
@@ -1145,6 +1164,28 @@ $breakpoint-mobile: 640px;
 		margin: 4px 0;
 	}
 
+	&__weekly {
+		display: flex;
+		flex-direction: column;
+		flex: 1 1 auto;
+		min-height: 0;
+	}
+
+	&__summary-label {
+		color: var(--energy-text-muted);
+		font-weight: 400;
+	}
+
+	&__weekly-total,
+	&__weekly-average,
+	&__weekly-trend,
+	&__chart-caption {
+		strong {
+			color: var(--color-main-text);
+			font-weight: 700;
+		}
+	}
+
 	&__weekly-head {
 		display: flex;
 		flex-direction: column;
@@ -1154,8 +1195,7 @@ $breakpoint-mobile: 640px;
 
 	&__weekly-total {
 		margin: 0;
-		font-size: 0.95rem;
-		font-weight: 600;
+		font-size: 0.92rem;
 	}
 
 	&__weekly-average,
@@ -1166,8 +1206,19 @@ $breakpoint-mobile: 640px;
 		margin: 6px 0 0 0;
 	}
 
+	&__weekly-average .energy-dashboard__hint {
+		margin-left: 6px;
+	}
+
 	&__weekly-message {
 		margin-top: 4px;
+	}
+
+	&__chart-caption {
+		flex: 0 0 auto;
+		color: var(--energy-text-muted);
+		font-size: 0.8rem;
+		margin: 8px 0 0 0;
 	}
 
 	&__forecast-days {

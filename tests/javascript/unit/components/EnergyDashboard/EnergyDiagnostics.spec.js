@@ -44,4 +44,10 @@ describe('EnergyDashboard/EnergyDiagnostics.vue', () => {
 		expect(wrapper.find('.energy-diagnostics').exists()).toBe(false)
 		expect(wrapper.find('.energy-diagnostics__empty').text()).toBe('Nothing needs attention right now')
 	})
+
+	it('renders nothing when there are no alerts and no empty text is provided', () => {
+		const wrapper = mountDiagnostics({ items: [], emptyText: '' })
+		expect(wrapper.find('.energy-diagnostics').exists()).toBe(false)
+		expect(wrapper.find('.energy-diagnostics__empty').exists()).toBe(false)
+	})
 })

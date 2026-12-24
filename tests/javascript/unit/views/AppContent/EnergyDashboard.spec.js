@@ -174,6 +174,28 @@ describe('views/AppContent/EnergyDashboard.vue - weekly summary', () => {
 		expect(wrapper.text()).toContain('2 of 3 days')
 	})
 
+	it('renders the summary values in bold inside their label lines', () => {
+		const { store } = createTestStore({ energyHistory: history })
+		const { wrapper } = mountPage({ store })
+		expect(wrapper.find('.energy-dashboard__weekly-total strong').text()).toBe('47/60 points')
+		expect(wrapper.find('.energy-dashboard__weekly-average strong').text()).toBe(`${formatEnergy(47 / 3)} points`)
+		expect(wrapper.find('.energy-dashboard__weekly-average .energy-dashboard__summary-label').text()).toContain('Daily average')
+		expect(wrapper.find('.energy-dashboard__chart-caption strong').text()).toBe('60 points')
+	})
+
+	it('compares the current week with the same days of the previous week in bold', () => {
+		const withPrevious = [
+			...history,
+			{ date: '2018-12-25', consumed: 10, completedCount: 1 },
+		]
+		const { store } = createTestStore({ energyHistory: withPrevious })
+		const { wrapper } = mountPage({ store })
+		const trend = wrapper.find('.energy-dashboard__weekly-trend')
+		expect(trend.exists()).toBe(true)
+		expect(trend.text()).toContain('Compared to the same days of the previous week')
+		expect(trend.find('strong').text()).toBe('+37 points')
+	})
+
 	it('shows the empty state when the selected week has no history', () => {
 		const { store } = createTestStore({ energyHistory: history })
 		const { wrapper } = mountPage({ store, route: { query: { week: '2018-12-16' } } })
@@ -314,6 +336,18 @@ describe('views/AppContent/EnergyDashboard.vue - distributions and patterns', ()
 		expect(wrapper.vm.unratedOpenItems).toHaveLength(1)
 		expect(wrapper.vm.unratedOpenItems[0].summary).toBe('Unrated task')
 		expect(wrapper.vm.unratedOpenItems[0].meta).toBe('No rating')
+		const diagnostics = wrapper.findComponent(EnergyDiagnostics)
+		expect(diagnostics.props('emptyText')).toBe('')
+		expect(wrapper.text()).toContain('Open tasks without an energy rating')
+		expect(wrapper.text()).not.toContain('No alerts right now')
+	})
+
+	it('shows the empty alert message only when there are no unrated tasks', () => {
+		const { store } = createTestStore()
+		const { wrapper } = mountPage({ store })
+		const diagnostics = wrapper.findComponent(EnergyDiagnostics)
+		expect(diagnostics.props('items')).toEqual([])
+		expect(diagnostics.props('emptyText')).toBe('No alerts right now')
 	})
 })
 
@@ -342,7 +376,7 @@ describe('views/AppContent/EnergyDashboard.vue - layout and KPI cards', () => {
 			'Completed today',
 			'Scheduled for today',
 			'Effort patterns',
-			'Alerts and diagnostics',
+			'Points of attention',
 			'Daily energy',
 		]))
 	})
